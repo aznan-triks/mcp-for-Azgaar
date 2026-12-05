@@ -1,8 +1,13 @@
-import { MapEntities } from "@/components/map-entities";
-import { viewport } from "@/components/viewport";
-import { Notes } from "@/generators/notes";
+import { MapEntities } from "@/model/map-entities";
+import { Military } from "@/model/political/military-generator";
+import { States } from "@/model/political/states-generator";
+import { Markers } from "@/model/story/markers-generator";
+import { Notes } from "@/model/story/notes";
 import { getLabelsIndex } from "@/renderers/labels/label-data";
+import { viewport } from "@/renderers/viewport/viewport";
 import { StylePresetsService, SYSTEM_PRESETS } from "@/services/style-presets";
+import { VERSION } from "@/services/versioning";
+import { chronicle } from "./commands/diplomacy";
 import { REGIMENT_ID_FACTOR } from "./commands/military";
 import { config } from "./config";
 import { cellAt, mapSize, mapToScreen, round, screenToMap, visibleBounds } from "./geometry";
@@ -96,7 +101,7 @@ export function summary(): Record<string, unknown> {
   const unclaimed = pack.cells.i.filter(c => pack.cells.h[c] >= 20 && !pack.cells.state[c]).length;
   const { lore } = options.map;
   return {
-    version: window.VERSION,
+    version: VERSION,
     seed: options.map.seed,
     mapSize: mapSize(),
     cells: pack.cells.i.length,
@@ -172,8 +177,9 @@ export function list(
             y: r.y,
             cell: r.cell,
             naval: Boolean(r.n),
-            units: { ...r.u },
-            total: r.a,
+            // regiments store points since Azgaar 1.159; the editor shows troops (points x population scale)
+            units: Object.fromEntries(Object.entries(r.u).map(([unit, points]) => [unit, Military.getTroops(points)])),
+            total: Military.getTroops(r.a),
             icon: r.icon,
             bx: r.bx,
             by: r.by
@@ -302,7 +308,7 @@ export function list(
   }
   if (spatial === undefined)
     return {
-      ...(kind === "diplomacy" ? { chronicle: States.getChronicle() ?? [] } : {}),
+      ...(kind === "diplomacy" ? { chronicle: chronicle() } : {}),
       ...(kind === "styles"
         ? {
             preset: StylePresetsService.current(),

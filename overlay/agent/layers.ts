@@ -1,5 +1,6 @@
-import { applyPreset } from "@/components/layers-presets";
-import { LAYER_PRESETS } from "@/components/options/tabs/layers-tab";
+import { LAYER_PRESETS } from "@/app/chrome/tabs/layers-tab";
+import { applyPreset } from "@/app/layers-presets";
+import { Layers } from "@/renderers/layers";
 import { AgentError } from "./types";
 
 export const AGENT_LAYER_PRESETS: Record<string, string[]> = {

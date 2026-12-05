@@ -1,6 +1,10 @@
 // 3D views (relief scene and globe) and the "clean" capture mode. The interface's own 3D engine does the drawing;
 // this file only opens it with the requested settings, points the camera, waits for the picture to be finished and reads it.
+
+import { Controllers } from "@/controllers";
 import { globeLayout } from "@/data/view-3d-options";
+import { Options } from "@/model/options/options-model";
+import { Dialog } from "@/ui/dialog/dialog";
 import { config } from "./config";
 import { cellAt } from "./geometry";
 import { AgentError } from "./types";
@@ -65,7 +69,7 @@ export async function open3d(args: View3dArgs): Promise<Record<string, unknown>>
   const canvas = canvas3d();
   if (!canvas)
     throw new AgentError("open3d: the 3D view did not start (WebGL unavailable or the 3D library failed to load)");
-  $("#options3d").dialog("close"); // the settings dialog is for hands, not for pictures
+  Dialog.close("options3d"); // the settings dialog is for hands, not for pictures
 
   const r = await renderer();
   globeRaycast = globe ? r.globeSurfaceUv : null;

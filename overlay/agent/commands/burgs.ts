@@ -1,4 +1,7 @@
+import { Rivers } from "@/model/physical/river-generator";
+import { Burgs } from "@/model/political/burgs-generator";
 import { redrawEmblem, removeEmblem } from "@/renderers/draw-emblems";
+import { Layers } from "@/renderers/layers";
 import { cellAt, round } from "../geometry";
 import { refreshStatistics } from "../queries";
 import { AgentError, type Command, type CommandResult, type Params } from "../types";

@@ -8,11 +8,10 @@ import { applyPatches, download, incompatible, knownGood, vendorDir } from "../s
 
 const patchedFiles = [
   "src/main.ts", "src/renderers/view-3d-renderer.ts", "src/renderers/draw-satellite-texture.ts",
-  "src/data/view-3d-options.ts", "src/components/options-schema.ts", "src/controllers/view-3d.ts",
-  "src/controllers/states-editor.ts", "src/controllers/heightmap-editor.ts",
-  "src/controllers/provinces-editor.ts", "src/controllers/cultures-editor.ts",
-  "src/controllers/religions-editor.ts", "src/generators/states-generator.ts",
-  "src/generators/religions-generator.ts", "src/services/fonts.ts"
+  "src/data/view-3d-options.ts", "src/model/options/options-schema.ts", "src/controllers/view-3d.ts",
+  "src/controllers/political/states-editor.ts", "src/controllers/political/provinces-editor.ts",
+  "src/controllers/society/cultures-editor.ts", "src/controllers/society/religions-editor.ts",
+  "src/model/political/states-generator.ts", "src/services/fonts.ts"
 ];
 const hash = file => createHash("sha256").update(readFileSync(file)).digest("hex");
 
@@ -39,7 +38,7 @@ test("Azgaar overlay is idempotent, pinned and refuses an unknown 3D renderer", 
     assert.deepEqual(patchedFiles.map(path => hash(join(fixture, path))), before);
 
     appendFileSync(join(fixture, "src", "renderers", "view-3d-renderer.ts"), "\n// upstream changed this renderer\n");
-    appendFileSync(join(fixture, "src", "components", "options-schema.ts"), "\n// upstream changed this schema\n");
+    appendFileSync(join(fixture, "src", "model", "options", "options-schema.ts"), "\n// upstream changed this schema\n");
     const drift = applyPatches(fixture);
     assert.ok(incompatible(drift).some(p => p.id.includes("view-3d-renderer.ts") && p.id.includes("upstream changed")), "do not silently discard an upstream renderer change");
     assert.ok(incompatible(drift).some(p => p.id.includes("options-schema.ts") && p.id.includes("upstream changed")), "do not silently discard an upstream schema change");

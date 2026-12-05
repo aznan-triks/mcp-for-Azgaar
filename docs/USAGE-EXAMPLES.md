@@ -37,7 +37,7 @@ map_apply {"command": "setCapital", "params": {"state": 12, "burg": 772}}
 ```bash
 map_apply {"command": "shapeCone", "params": {"x": 700, "y": 500, "radius": 90, "peak": 95}}
 map_layers {"show": ["heightmap"]}
-map_apply {"command": "setTopography", "params": {"scheme": "natural", "contours": true, "contourInterval": 8, "hachures": true}}
+map_apply {"command": "setTopography", "params": {"scheme": "natural", "contours": true, "contourInterval": 20, "hachures": true}}
 ```
 
 Default `scope: land` keeps coasts and lakes frozen, so only heights change. Raising the seabed needs `scope: "all"`, which rebuilds the map and renumbers cells: the answer says so. `setTopography` then draws the relief for that terrain (undoable, styles only, never terrain data).

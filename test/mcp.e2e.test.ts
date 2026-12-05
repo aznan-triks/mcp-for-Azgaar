@@ -69,7 +69,13 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
     baseline = json(await ok("map_summary"));
     const bigStates = baseline.states.filter((s: any) => s.cells >= 60);
     const pairs = bigStates.flatMap((a: any) => a.neighbours.map((n: number) => bigStates.find((s: any) => s.id === n)).filter(Boolean).map((b: any) => [a, b]));
-    const best = pairs.sort((p: any, q: any) => Math.min(q[0].cells, q[1].cells) - Math.min(p[0].cells, p[1].cells))[0];
+    // the pair with the longest shared border (depth-1 layer of the source), so the depth-3 border test has room
+    let best: any;
+    let longest = 0;
+    for (const [a, b] of pairs) {
+      const { count } = json(await ok("map_select", { shape: "border", args: { from: b.id, to: a.id, depth: 1 } }));
+      if (count > longest) [best, longest] = [[a, b], count];
+    }
     assert.ok(best, "the generated map needs neighbouring states");
     receiver = best[0].id;
     source = best[1].id;
@@ -245,13 +251,14 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
 
   it("restores the map automatically when an edit crashes midway", async () => {
     const sums = json(await ok("map_summary")).states.map((s: any) => [s.id, s.cells]);
-    await ok("map_eval", { code: "window.__realEconomy = Production.regenerateEconomy; Production.regenerateEconomy = () => { throw new Error('simulated crash'); }; return true" });
+    // the height rebuild calls the temperature model, which loading a map does not: the automatic restore must still work
+    await ok("map_eval", { code: "window.__realTemperature = FMG.Temperature.generate; FMG.Temperature.generate = () => { throw new Error('simulated crash'); }; return true" });
     const depth = json(await ok("map_undo", { action: "list" })).undoable.length;
     const r = await call("map_apply", { command: "shapeCone", params: { x: 640, y: 690, radius: 40, peak: 45, scope: "all" } });
     assert.ok(r.isError, "the edit must fail");
     assert.match(r.content[0].text ?? "", /simulated crash/);
     assert.match(r.content[0].text ?? "", /restored/);
-    await ok("map_eval", { code: "Production.regenerateEconomy = window.__realEconomy; return true" });
+    await ok("map_eval", { code: "FMG.Temperature.generate = window.__realTemperature; return true" });
     assert.deepEqual(json(await ok("map_summary")).states.map((s: any) => [s.id, s.cells]), sums, "map back as before the crashed edit");
     assert.equal(json(await ok("map_undo", { action: "list" })).undoable.length, depth + 1, "only the second map_eval added an entry; the crashed edit left none");
     const ok2 = json(await ok("map_apply", { command: "shapeCone", params: { x: 640, y: 690, radius: 40, peak: 45, scope: "all" } }));
@@ -796,7 +803,7 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
     assert.notDeepEqual(stateData(json(await ok("map_summary"))), stateData(parent));
     await ok("map_undo", { action: "undo" });
     assert.deepEqual(stateData(json(await ok("map_summary"))), stateData(parent));
-    await ok("map_eval", { code: "window.__task09Generate = Grid.generate; Grid.generate = () => { throw new Error('TASK-09 resample crash'); }; return true" });
+    await ok("map_eval", { code: "window.__task09Generate = FMG.Grid.generate; FMG.Grid.generate = () => { throw new Error('TASK-09 resample crash'); }; return true" });
     const failDepth = json(await ok("map_undo", { action: "list" })).undoable.length;
     try {
       const failed = await call("map_apply", { command: "createSubmap", params: { ...args, confirmDestructiveResample: true } });
@@ -805,7 +812,7 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
       assert.deepEqual(stateData(json(await ok("map_summary"))), stateData(parent));
       assert.equal(json(await ok("map_undo", { action: "list" })).undoable.length, failDepth);
     } finally {
-      await ok("map_eval", { code: "Grid.generate = window.__task09Generate; delete window.__task09Generate; return true" });
+      await ok("map_eval", { code: "FMG.Grid.generate = window.__task09Generate; delete window.__task09Generate; return true" });
     }
     await ok("map_camera", { scale: 1 });
   });
@@ -821,13 +828,13 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
       const saved = json(await ok("map_export", { format: "svg", name: "topo-probe" }));
       return readFileSync(saved.file, "utf8");
     };
-    await ok("map_apply", { command: "setTopography", params: { scheme: "natural", contours: true, contourInterval: 8, hachures: true, isolineFills: true } });
+    await ok("map_apply", { command: "setTopography", params: { scheme: "natural", contours: true, contourInterval: 20, hachures: true, isolineFills: true } });
     const rendered = await svg();
     assert.match(rendered, /class="heightmap-contours"/);
     assert.match(rendered, /class="heightmap-hachures"/);
     assert.match(rendered, /data-height="/);
     const now = await style();
-    assert.equal(now.groups.landHeights.options.contours.interval, 8);
+    assert.equal(now.groups.landHeights.options.contours.interval, 20);
     assert.deepEqual(now.groups.oceanHeights, before.groups.oceanHeights);
     await ok("map_apply", { command: "setTopography", params: { isolineFills: false, terracing: 4 } });
     const lines = await style();
@@ -844,15 +851,15 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
     assert.deepEqual(await style(), now);
     await ok("map_undo", { action: "undo" });
     assert.deepEqual(await style(), before);
-    await ok("map_apply", { command: "setTopography", params: { target: "ocean", scheme: "light", contours: true, contourInterval: 4 } });
+    await ok("map_apply", { command: "setTopography", params: { target: "ocean", scheme: "light", contours: true, contourInterval: 50 } });
     const ocean = await style();
     assert.equal(ocean.groups.oceanHeights.options.render, true);
-    assert.equal(ocean.groups.oceanHeights.options.contours.interval, 4);
+    assert.equal(ocean.groups.oceanHeights.options.contours.interval, 50);
     assert.deepEqual(ocean.groups.landHeights, before.groups.landHeights);
     await ok("map_undo", { action: "undo" });
     assert.deepEqual(await style(), before);
     // A renderer error AFTER the style writes must restore the parent snapshot, not just drop history.
-    await ok("map_eval", { code: "window.__task10Draw = Layers.draw; Layers.draw = function () { Layers.draw = window.__task10Draw; delete window.__task10Draw; throw new Error('TASK-10 draw crash'); }; return true" });
+    await ok("map_eval", { code: "window.__task10Draw = FMG.Layers.draw; FMG.Layers.draw = function () { FMG.Layers.draw = window.__task10Draw; delete window.__task10Draw; throw new Error('TASK-10 draw crash'); }; return true" });
     const failDepth = json(await ok("map_undo", { action: "list" })).undoable.length;
     const failed = await call("map_apply", { command: "setTopography", params: { scheme: "olive", contours: true } });
     assert.ok(failed.isError);

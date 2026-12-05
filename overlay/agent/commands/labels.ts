@@ -1,4 +1,6 @@
+import { Labels } from "@/model/annotations/labels-generator";
 import { getLabelsIndex } from "@/renderers/labels/label-data";
+import { Layers } from "@/renderers/layers";
 import { round } from "../geometry";
 import { hiddenLayerNote } from "../layers";
 import { AgentError, type Command, type CommandResult, type Params } from "../types";

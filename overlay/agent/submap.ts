@@ -1,11 +1,17 @@
 // Same orchestration and geography/unit conversion as controllers/submap-tool.ts,
 // but explicit map-space bounds instead of the current camera or dialog fields.
-import { applyGraphSize, fitMapToScreen } from "@/components/canvas";
-import { Layers } from "@/components/layers";
-import { registerMap } from "@/components/lifecycle";
-import { undraw } from "@/components/undraw";
-import { Resample } from "@/generators/resample";
-import { getLatitude, getLongitude, minmax, rn } from "@/utils";
+
+import { registerMap } from "@/model/map-history";
+import { MapRestoration } from "@/model/map-restoration";
+import { Options } from "@/model/options/options-model";
+import { Burgs } from "@/model/political/burgs-generator";
+import { Resample } from "@/model/resample";
+import { Layers } from "@/renderers/layers";
+import { undraw } from "@/renderers/undraw";
+import { applyGraphSize, fitMapToScreen } from "@/ui/map/canvas";
+import { resetZoom } from "@/ui/map/zoom";
+import { getLatitude, getLongitude } from "@/utils/common-utils";
+import { minmax, rn } from "@/utils/number-utils";
 import { resolveRegionBounds } from "./inset";
 import { dropSelections } from "./selection";
 import { AgentError, type Params } from "./types";
@@ -30,25 +36,28 @@ export function validateSubmap(p: Params) {
 export function createSubmap(p: Params) {
   const { bounds, scale } = validateSubmap(p);
   const { x0, y0 } = bounds;
-  const { geography, graph, units } = options.map;
-  const { coordinates } = geography;
-  geography.mapSize = rn(geography.mapSize / scale, 2);
-  const latT = coordinates.latT / scale;
-  const latN = getLatitude(y0, coordinates, graph.height);
-  geography.latitude = rn(((90 - latN) / (180 - latT)) * 100, 2);
-  const lonT = coordinates.lonT / scale;
-  const lonE = getLongitude(bounds.x1, coordinates, graph.width);
-  geography.longitude = rn(((180 - lonE) / (360 - lonT)) * 100, 2);
-  units.distance.scale = rn(units.distance.scale / scale, 2);
-  units.population.scale = rn(units.population.scale / scale, 2);
-  Options.save();
   const projection = (x: number, y: number): [number, number] => [(x - x0) * scale, (y - y0) * scale];
   const inverse = (x: number, y: number): [number, number] => [x / scale + x0, y / scale + y0];
-  applyGraphSize();
-  fitMapToScreen();
-  resetZoom(0);
-  undraw();
-  Resample.process({ projection, inverse, scale });
+  // Same transaction as the native submap tool: a failed resample puts the parent map back before the error goes on.
+  MapRestoration.transaction(() => {
+    const { geography, graph, units } = options.map;
+    const { coordinates } = geography;
+    geography.mapSize = rn(geography.mapSize / scale, 2);
+    const latT = coordinates.latT / scale;
+    const latN = getLatitude(y0, coordinates, graph.height);
+    geography.latitude = rn(((90 - latN) / (180 - latT)) * 100, 2);
+    const lonT = coordinates.lonT / scale;
+    const lonE = getLongitude(bounds.x1, coordinates, graph.width);
+    geography.longitude = rn(((180 - lonE) / (360 - lonT)) * 100, 2);
+    units.distance.scale = rn(units.distance.scale / scale, 2);
+    units.population.scale = rn(units.population.scale / scale, 2);
+    Options.save();
+    applyGraphSize();
+    fitMapToScreen();
+    resetZoom(0);
+    undraw();
+    Resample.process({ projection, inverse, scale });
+  });
   if (p.rescaleBurgStyles !== false) rescaleBurgStyles(scale);
   // Persistent free annotations use parent coordinates; do not misrepresent them on the child.
   document.getElementById("annotations")?.remove();
@@ -67,7 +76,7 @@ export function createSubmap(p: Params) {
 }
 
 function rescaleBurgStyles(scale: number): void {
-  window.Burgs.ensureBurgGroupStyles();
+  Burgs.ensureBurgGroupStyles();
   for (const group of document.querySelectorAll<SVGGElement>("#burgIcons > g")) {
     const iconStyle = styles.burgIcons.groups[group.id]?.groups.icons;
     if (iconStyle) iconStyle.options.size = rn(minmax(iconStyle.options.size * scale, 0.2, 10), 2);

@@ -1,3 +1,4 @@
+import { Pack } from "@/model/graph/pack-generator";
 import { AgentError } from "./types";
 
 export interface Bounds {

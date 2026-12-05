@@ -55,7 +55,6 @@ export interface AgentConfig {
   downsampleMaxSupersample: number; // largest accepted supersample factor
   downsampleJpegQuality: number; // final JPEG quality after filtering
   downsampleBlobLifetimeMs: number; // allow the browser download to start before revoking its URL
-  minContourInterval: number;
   insetBackground: string;
   insetInk: string;
   insetCover: number;
@@ -125,7 +124,6 @@ export const DEFAULT_CONFIG: AgentConfig = {
   downsampleMaxSupersample: 4,
   downsampleJpegQuality: 0.92,
   downsampleBlobLifetimeMs: 5000,
-  minContourInterval: 2,
   insetBackground: "#fff9ed",
   insetInk: "#342b22",
   insetCover: 0.4,

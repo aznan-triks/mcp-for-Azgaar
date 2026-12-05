@@ -1,7 +1,10 @@
 import { layersFor } from "@/controllers/assistant/redraw";
-import type { Marker } from "@/generators/markers-generator";
-import type { River } from "@/generators/river-generator";
-import { mergeRoutePoints, type Route } from "@/generators/routes-generator";
+import { mergeRoutePoints, type Route, Routes } from "@/model/economy/routes-generator";
+import type { River } from "@/model/physical/river-generator";
+import { Rivers } from "@/model/physical/river-generator";
+import type { Marker } from "@/model/story/markers-generator";
+import { Markers } from "@/model/story/markers-generator";
+import { Layers } from "@/renderers/layers";
 import { config } from "../config";
 import { cellAt, round } from "../geometry";
 import { hiddenLayerNote } from "../layers";

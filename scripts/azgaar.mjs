@@ -84,26 +84,34 @@ export async function download(ref, dest) {
 
 // Keep the same lean vendored layout (including Azgaar's licence) as the original checkout.
 function prune(dir) {
-  for (const path of [".git", ".github", ".docker", ".claude", ".serena", "AGENTS.md", "CLAUDE.md", "tests", join("docs", "updates")])
+  for (const path of [".git", ".github", ".docker", ".claude", ".serena", "AGENTS.md", "CLAUDE.md", "tests"])
     rmSync(join(dir, path), { recursive: true, force: true });
+  // The build bundles the newest release note of docs/updates (Vite plugin latest-update): keep only that one.
+  const updates = join(dir, "docs", "updates");
+  if (!existsSync(updates)) return;
+  const releases = readdirSync(updates, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && /^v\d+\.\d+\.\d+$/.test(entry.name))
+    .map(entry => entry.name)
+    .sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+  for (const name of readdirSync(updates))
+    if (name !== releases[0]) rmSync(join(updates, name), { recursive: true, force: true });
 }
 
 const exportsNeeded = {
-  "controllers/states-editor.ts": ["mergeStates"],
-  "controllers/heightmap-editor.ts": ["restoreRiskedData"],
-  "controllers/provinces-editor.ts": ["collectStatistics"],
-  "controllers/cultures-editor.ts": ["culturesCollectStatistics"],
-  "controllers/religions-editor.ts": ["religionsCollectStatistics"]
+  "controllers/political/states-editor.ts": ["mergeStates"],
+  "controllers/political/provinces-editor.ts": ["collectStatistics"],
+  "controllers/society/cultures-editor.ts": ["culturesCollectStatistics"],
+  "controllers/society/religions-editor.ts": ["religionsCollectStatistics"]
 };
-// These upstream files are guarded by their exact v1.154.1 digests. Never
+// These upstream files are guarded by their exact v1.159.0 digests. Never
 // overwrite a changed future 3D renderer, schema, controller or satellite
 // texture pipeline: stop the update and port the patch first.
 const upstream3d = {
-  "renderers/view-3d-renderer.ts": "bd51deaf23875296bc6d1b8484f0ac347dbf47a1d6495b5792a0610bdcc46e71",
-  "renderers/draw-satellite-texture.ts": "10055308b8b1efb168d7dc6fefdb448e0f1fbd1c4d821304078dddf64c8550b3",
-  "data/view-3d-options.ts": "a20d399527303e675df00e33793d08a893f37a2326c90d0da6a41503861246aa",
-  "components/options-schema.ts": "8a40ffee530615dc0485c1e122307000d17f59ab60e601178ef2f7c34d656bed",
-  "controllers/view-3d.ts": "43dfeb55e49f910c423fa664fa22628b0b1696d7e756c1d3c124d061f4599df4"
+  "renderers/view-3d-renderer.ts": "a53e55f34a3e3833099b79067544c4ff971e57e235218ac428e2f07b0dcf7b8d",
+  "renderers/draw-satellite-texture.ts": "c6754fd09d32066a51caece6d3ff6d3b82b356f412d38214695d28cd49b574e9",
+  "data/view-3d-options.ts": "afbec9b1148846db86b21169662b46acc9f4a7df709ccc3b0f7e2f08f913359c",
+  "model/options/options-schema.ts": "bc4f0911df3a3cf6410399321038235466280540a6c270f44f44995fbb6f6af1",
+  "controllers/view-3d.ts": "295769d8e7c23e11a77a0c39743d8568db20ebc49bceff9154eb58498cb74e3c"
 };
 
 /** Idempotently overlay local changes; a missing REQUIRED patch rejects the candidate. */
@@ -163,8 +171,8 @@ export function applyPatches(dir, source = vendorDir) {
     }
   }
 
-  // Newer Azgaar moved adjustProvinces from the editor to a typed method on States.
-  const statesGen = join(src, "generators", "states-generator.ts");
+  // adjustProvinces is a private method of States: the bridge reconciles provinces with it directly.
+  const statesGen = join(src, "model", "political", "states-generator.ts");
   if (!existsSync(statesGen)) note("expose States.adjustProvinces", "missing");
   else {
     const body = read(statesGen);
@@ -173,26 +181,6 @@ export function applyPatches(dir, source = vendorDir) {
       note("expose States.adjustProvinces", "applied");
     } else note("expose States.adjustProvinces", /^\s+adjustProvinces\s*\(/m.test(body) ? "already" : "missing");
   }
-
-  const statesEditor = join(src, "controllers", "states-editor.ts");
-  if (existsSync(statesEditor)) {
-    const body = read(statesEditor);
-    const refresh = body.match(/function refreshStatesEditor\(\)[^{]*\{[^}]*\}/);
-    if (refresh && /if \(document\.getElementById\("statesFooter"\)\) statesTable\.refresh\(\);/.test(refresh[0]))
-      note("refresh state editor only when open", "already");
-    else if (refresh && /statesTable\.refresh\(\);/.test(refresh[0])) {
-      writeFileSync(statesEditor, body.replace(refresh[0], refresh[0].replace("statesTable.refresh();", 'if (document.getElementById("statesFooter")) statesTable.refresh();')));
-      note("refresh state editor only when open", "applied");
-    } else note("refresh state editor only when open", "missing");
-  } else note("refresh state editor only when open", "missing");
-
-  const religions = join(src, "generators", "religions-generator.ts");
-  if (existsSync(religions)) {
-    const body = read(religions);
-    const unsafe = /\bdeity\.split\((\/[^)]*\/)\)\[0\]/;
-    if (unsafe.test(body)) { writeFileSync(religions, body.replace(unsafe, 'deity?.split($1)[0] ?? ""')); note("null-safe religion name", "applied"); }
-    else note("null-safe religion name", /deity\?\.split\(/.test(body) ? "already" : "missing");
-  } else note("null-safe religion name", "missing");
 
   const fontsFile = join(src, "services", "fonts.ts");
   if (!existsSync(fontsFile)) note("offline font URLs", "missing");

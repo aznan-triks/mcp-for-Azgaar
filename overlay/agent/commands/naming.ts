@@ -1,3 +1,4 @@
+import { Layers } from "@/renderers/layers";
 import { AgentError, type Command, type CommandResult, type Params } from "../types";
 
 const KINDS = ["state", "province", "burg", "culture", "religion", "river"] as const;

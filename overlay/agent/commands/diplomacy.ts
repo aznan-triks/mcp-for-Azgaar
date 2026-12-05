@@ -1,6 +1,15 @@
+import { States } from "@/model/political/states-generator";
+import { Events, type MapEvent } from "@/model/story/events";
 import type { Command, CommandResult } from "../types";
 
 const done = (message: string): CommandResult => ({ ok: true, message, changed: 1 });
+
+/** The chronicle as [title, ...paragraphs]: a custom event keeps its own text, any other is described by Azgaar. */
+const entry = (event: MapEvent): string[] => {
+  const text = event.note ? event.note.split("\n") : [];
+  return [event.name, ...(event.type === "custom" ? text : [Events.describe(event), ...text])];
+};
+export const chronicle = (): string[][] => Events.list().map(entry);
 
 export const diplomacyCommands: Command[] = [
   {
@@ -32,13 +41,14 @@ export const diplomacyCommands: Command[] = [
   },
   {
     name: "addChronicleEvent",
-    description: "Append an escaped chronicle event. Newlines in text separate its paragraphs.",
+    description: "Append a custom chronicle event dated today. Newlines in text separate its paragraphs.",
     params: {
       title: { type: "string", required: true, description: "Event title" },
       text: { type: "string", required: true, description: "Event paragraphs, separated by newlines" }
     },
     run(p) {
-      States.setChronicleEntry(-1, [p.title as string, ...(p.text as string).split("\n")]);
+      const present = Events.present();
+      Events.add({ type: "custom", name: p.title as string, start: present, end: present, note: p.text as string });
       return done("Chronicle event added");
     }
   },
@@ -47,7 +57,8 @@ export const diplomacyCommands: Command[] = [
     description: "Clear the historical chronicle without changing bilateral relations.",
     params: {},
     run() {
-      pack.states[0].diplomacy = [];
+      pack.events.length = 0;
+      Events.reload();
       return done("Chronicle cleared");
     }
   }

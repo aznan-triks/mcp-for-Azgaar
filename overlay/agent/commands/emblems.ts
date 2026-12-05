@@ -1,7 +1,7 @@
-import { Emblems } from "@/generators/emblems-generator";
+import { Emblems } from "@/model/political/emblems-generator";
 import { type EmblemType, redrawEmblem } from "@/renderers/draw-emblems";
 import type { Emblem } from "@/types/emblems";
-import { P } from "@/utils";
+import { P } from "@/utils/probability-utils";
 import { AgentError, type Command, type CommandResult, type Params } from "../types";
 
 // The shield shapes the interface's emblem editor offers (fixed vocabulary of Azgaar's emblem renderer).

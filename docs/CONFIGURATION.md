@@ -166,7 +166,6 @@ The bridge (the code compiled into Azgaar, `vendor/azgaar/src/agent/config.ts`) 
 | `downsampleMaxSupersample` | 4 |
 | `downsampleJpegQuality` | 0.92 |
 | `downsampleBlobLifetimeMs` | 5000 |
-| `minContourInterval` | 2 |
 | `insetBackground` | "#fff9ed" |
 | `insetInk` | "#342b22" |
 | `insetCover` | 0.4 |

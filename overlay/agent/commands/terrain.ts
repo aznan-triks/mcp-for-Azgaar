@@ -1,3 +1,7 @@
+import { MapRestoration } from "@/model/map-restoration";
+import { Relief } from "@/model/physical/relief-generator";
+import { Layers } from "@/renderers/layers";
+import { refreshEditors } from "@/ui/dialog/dialog-helpers";
 import { hiddenLayerNote } from "../layers";
 import { refreshStatistics } from "../queries";
 import { dropSelections, getSelection } from "../selection";
@@ -126,18 +130,15 @@ async function applyGridHeights(
   const burgsBefore = aliveBurgs();
   const burgGridCells = new Set<number>(pack.burgs.filter(b => b.i && !b.removed).map(b => pack.cells.g[b.cell]));
   let protectedBurgCells = 0;
+  const edited = h.slice(); // the editor hands the edited heights to MapRestoration and keeps the old ones for its rollback
   for (const [g, next] of changes) {
     if (burgGridCells.has(g) && !isLand(next)) {
       protectedBurgCells += 1;
       continue;
     }
-    h[g] = next;
+    edited[g] = next;
   }
 
-  const editor = options.app.heightmapEditor;
-  const previousErosion = editor.allowErosion;
-  editor.allowErosion = rivers === "rebuild";
-  const { restoreRiskedData } = await import("@/controllers/heightmap-editor");
   const active = Layers.state.active;
   const reliefActive = active.includes("relief");
   try {
@@ -150,13 +151,14 @@ async function applyGridHeights(
     const { removeRelief } = await import("@/renderers/draw-relief-icons");
     removeRelief();
     pack.relief = [];
-    restoreRiskedData();
+    MapRestoration.applyHeights(edited, { erosion: rivers === "rebuild" }); // what the heightmap editor runs on a Risk edit
+    refreshEditors();
+    for (const el of document.querySelectorAll("#ice > *")) el.remove();
     Relief.generate();
     Layers.draw("ocean", "landmass", "lakes", "coastline");
     if (reliefActive) Layers.draw("relief");
-    Layers.set(active);
   } finally {
-    editor.allowErosion = previousErosion;
+    Layers.set(active); // a failed rebuild was rolled back by MapRestoration: show the layers again either way
   }
   dropSelections();
 

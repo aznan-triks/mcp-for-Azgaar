@@ -1,3 +1,6 @@
+import { Provinces } from "@/model/political/provinces-generator";
+import { States } from "@/model/political/states-generator";
+import { Layers } from "@/renderers/layers";
 import { hiddenLayerNote } from "../layers";
 import { refreshStatistics } from "../queries";
 import { getSelection } from "../selection";
@@ -142,7 +145,7 @@ const assignProvince: Command = {
     }
     touched.delete(0);
     // Refresh the province counters the same way the editor does after a paint (area, population, burgs).
-    const { collectStatistics } = await import("@/controllers/provinces-editor");
+    const { collectStatistics } = await import("@/controllers/political/provinces-editor");
     collectStatistics();
     Provinces.getPoles();
     Layers.draw("borders", "provinces");
@@ -185,10 +188,10 @@ function paintCommand(field: "culture" | "religion"): Command {
       }
       // Refresh the entity counters the same way the editor does after a paint (cells, area, population).
       if (field === "culture") {
-        const { culturesCollectStatistics } = await import("@/controllers/cultures-editor");
+        const { culturesCollectStatistics } = await import("@/controllers/society/cultures-editor");
         culturesCollectStatistics();
       } else {
-        const { religionsCollectStatistics } = await import("@/controllers/religions-editor");
+        const { religionsCollectStatistics } = await import("@/controllers/society/religions-editor");
         religionsCollectStatistics();
       }
       Layers.draw(field === "culture" ? "cultures" : "religions");

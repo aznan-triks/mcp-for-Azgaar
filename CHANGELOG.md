@@ -2,6 +2,18 @@
 
 Each entry has two parts: **Plain words** (what it means for you) and **Technical** (what changed and how it is verified).
 
+## 1.6.0
+
+**Plain words:** The map engine is now Azgaar 1.159.0 (was 1.154.1), bringing its new dated chronicle, legend boxes, dialogs and 3D renderer. Everything the AI could do before still works the same way, with two visible differences: the chronicle now lists Azgaar's events (wars, alliances, battles and the events you add), and contour lines are spaced by one of Azgaar's own steps (10, 20, 50, 100, 200, 500, 1000 or 2000 in the map's height unit) instead of a number from 2 to 20. After updating, run `npm run setup` (or double-click `install.bat`) once.
+
+**Technical:**
+- Pinned Azgaar upgraded to `v1.159.0` (`known-good.json`, commit `27f484f36a7570ca3698c0758f9a751acc0db92d`). Upstream reorganised `src/` (`components/` -> `app/`, `model/`, `renderers/`, `ui/`; `generators/` -> `model/<domain>/`; `controllers/<domain>/`; ES exports instead of globals).
+- Bridge (`overlay/agent/`): updated imports for the new layout; chronicle reads and writes `Events`; legends use `Legends` and read precipitation/population/route swatch colours from `styles`; `importMap` restores safe `#annotations` elements; dialogs use `Dialog` (`.dialog-window`, `.dialog-content`, `.dialog-title`); `createSubmap` runs inside `MapRestoration.transaction`; coast-moving terrain edits call `MapRestoration.applyHeights`; `setTopography.contourInterval` accepts Azgaar's `CONTOUR_INTERVALS` (`minContourInterval` removed).
+- Server (`server/browser.ts`): browser context pins `locale: "en"` so Azgaar keeps English interface labels and metric defaults regardless of the host OS language.
+- Patches (`scripts/azgaar.mjs`, `overlay/azgaar/src/`): 3D globe renderer patch ported to `view-3d-renderer.ts`, four other 3D patches updated, and two obsolete upstream workarounds removed (fixed in Azgaar v1.159.0); pruning preserves the latest `docs/updates/` release note required by the v1.159.0 build.
+- Dependencies updated (`@modelcontextprotocol/sdk`, `playwright-core`, `zod`, `@types/node`).
+- Verified before publishing: clean `npm ci`, `npm run setup -- --no-register --no-doctor`, `npm run docs:check` and `npm run check`.
+
 ## 1.5.0
 
 **Plain words:** The AI can do a lot more to a map: 29 new edit commands (zones, notes and world lore, diplomacy and armies, routes, rivers and towns, map styles, topography), framed regional close-ups, a safe "regional submap", read-only world resources and guided workflows. Loading, exporting, undoing and starting are sturdier and safer, every setting and tool now has a documentation page (also in French), and the installer was rebuilt to match. After updating, run `npm run setup` (or double-click `install.bat`) once.

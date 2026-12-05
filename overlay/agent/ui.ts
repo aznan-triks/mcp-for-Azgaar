@@ -1,5 +1,7 @@
 // Operate Azgaar's own interface (dialogs, side menu, buttons, fields) the way a person would, so that every
 // feature the interface offers is reachable even when it has no dedicated command.
+
+import { Dialog } from "@/ui/dialog/dialog";
 import { config } from "./config";
 import { AgentError, type Params } from "./types";
 
@@ -22,7 +24,7 @@ const visible = (el: Element): boolean => {
 const clean = (s: string | null | undefined): string => (s ?? "").replace(/\s+/g, " ").trim();
 
 function roots(scope: Scope): HTMLElement[] {
-  if (scope === "dialogs") return [...document.querySelectorAll<HTMLElement>(".ui-dialog")].filter(visible);
+  if (scope === "dialogs") return [...document.querySelectorAll<HTMLElement>(".dialog-window")].filter(visible);
   if (scope === "menu")
     return [...document.querySelectorAll<HTMLElement>("#optionsContainer, #options")].filter(visible);
   return [document.body];
@@ -102,11 +104,11 @@ const scopeOf = (args: Params): Scope => {
 };
 
 export function openDialogs(): { id: string; title: string; text: string }[] {
-  return [...document.querySelectorAll<HTMLElement>(".ui-dialog")].filter(visible).map(d => {
-    const content = d.querySelector<HTMLElement>(".ui-dialog-content");
+  return [...document.querySelectorAll<HTMLElement>(".dialog-window")].filter(visible).map(d => {
+    const content = d.querySelector<HTMLElement>(".dialog-content");
     return {
       id: content?.id ?? "",
-      title: clean(d.querySelector(".ui-dialog-title")?.textContent),
+      title: clean(d.querySelector(".dialog-title")?.textContent),
       text: clean(content?.innerText).slice(0, config.uiTextMax)
     };
   });
@@ -262,13 +264,10 @@ export function uiGet(args: Params): Record<string, unknown> {
 /** Closes every open dialog (or the one with this content id). */
 export function uiCloseDialogs(args: Params = {}): Record<string, unknown> {
   const only = typeof args.id === "string" ? `#${CSS.escape(args.id)}` : null;
-  $(".dialog:visible").each(function (this: HTMLElement) {
-    if (only && !this.matches(only)) return;
-    try {
-      $(this).dialog("close");
-    } catch {
-      // a dialog that is being torn down: nothing to close
-    }
-  });
+  for (const frame of document.querySelectorAll<HTMLElement>(".dialog-window")) {
+    const content = frame.querySelector<HTMLElement>(".dialog-content");
+    if (!content?.id || !visible(frame) || (only && !content.matches(only))) continue;
+    Dialog.close(content.id); // the close button of the dialog does the same
+  }
   return { dialogs: openDialogs() };
 }

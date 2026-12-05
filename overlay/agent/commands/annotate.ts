@@ -19,6 +19,42 @@ function group(create: boolean): SVGGElement | null {
   return g as SVGGElement;
 }
 
+const SAFE_TAGS = new Set(["g", "text", "circle", "polyline", "polygon"]);
+const SAFE_ATTRS =
+  /^(data-(id|kind|color|text|x|y)|x|y|cx|cy|r|points|fill|fill-opacity|stroke|stroke-width|stroke-linecap|stroke-linejoin|font-size|dominant-baseline|paint-order)$/;
+const SVG_RECORD = 5; // the .map record holding the map's svg
+
+/** Element by element, only the shapes and attributes `annotate add` writes: a loaded file never brings markup or scripts. */
+function safeCopy(source: Element): SVGElement | null {
+  if (!SAFE_TAGS.has(source.localName)) return null;
+  const copy = document.createElementNS(SVG_NS, source.localName) as SVGElement;
+  for (const { name, value } of Array.from(source.attributes))
+    if (SAFE_ATTRS.test(name)) copy.setAttribute(name, value);
+  if (source.localName === "text") copy.textContent = source.textContent;
+  else
+    for (const child of Array.from(source.children)) {
+      const c = safeCopy(child);
+      if (c) copy.appendChild(c);
+    }
+  return copy;
+}
+
+/**
+ * Azgaar (since 1.156) redraws a loaded map from its data and no longer reads the svg record, which still saves this
+ * overlay: so the overlay is put back from that record, and a map without one gets none.
+ * shortcut: Azgaar marks the svg record as temporary; when a release stops writing it, give the overlay a record of its own.
+ */
+export function restoreAnnotations(mapText: string): void {
+  group(false)?.remove();
+  const svg = mapText.split("\r\n")[SVG_RECORD];
+  if (!svg) return;
+  const saved = new DOMParser().parseFromString(svg, "image/svg+xml").getElementById(GROUP_ID);
+  const kept = Array.from(saved?.children ?? [])
+    .map(safeCopy)
+    .filter((n): n is SVGElement => n?.localName === "g");
+  if (kept.length) group(true)?.append(...kept);
+}
+
 const items = (): SVGGElement[] => Array.from(group(false)?.querySelectorAll<SVGGElement>(":scope > g[data-id]") ?? []);
 
 function describe(node: SVGGElement): Record<string, unknown> {

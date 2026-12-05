@@ -51,8 +51,10 @@ const sum = await A(() => FMG_AGENT.summary());
 check("summary lists states", sum.states.length > 5, `states=${sum.states.length}`);
 const bigStates = sum.states.filter(s => s.cells >= 60);
 const neighbourPairs = bigStates.flatMap(a => a.neighbours.map(n => bigStates.find(s => s.id === n)).filter(Boolean).map(b => [a, b]));
-// Two big neighbouring states, whatever the generator calls them: the largest smaller side wins.
-const [receiver, source] = neighbourPairs.sort((p, q) => Math.min(q[0].cells, q[1].cells) - Math.min(p[0].cells, p[1].cells))[0] ?? [];
+// Two big neighbouring states, whatever the generator calls them: the longest shared border wins (depth-1 layer of the source).
+const borderOf = ([a, b]) => A(([from, to]) => FMG_AGENT.select("border", { from, to, depth: 1 }, {}).count, [b.id, a.id]);
+const borders = await Promise.all(neighbourPairs.map(borderOf));
+const [receiver, source] = neighbourPairs[borders.indexOf(Math.max(...borders))] ?? [];
 check("found two big neighbouring states", Boolean(receiver && source), `${receiver?.id} ${source?.id}`);
 const sumCellsLand = sum.landCells;
 const stateCellSum = () => A(() => { const s = FMG_AGENT.summary(); return s.states.reduce((n, x) => n + x.cells, 0) + s.unclaimedLandCells; });
@@ -245,9 +247,9 @@ check("a map load (undo / load / rollback) also drops earlier selections: ids ma
   check("terrain: unknown selection refused", bad.includes("Unknown selection"), bad.slice(0, 70));
   check("a validation failure is not flagged dirty", (await A(() => FMG_AGENT.lastFailureLeftMapDirty())) === false);
   const crashed = await A(async () => {
-    const real = Pack.generate; Pack.generate = () => { throw new Error("simulated crash"); };
+    const real = FMG.Pack.generate; FMG.Pack.generate = () => { throw new Error("simulated crash"); };
     try { const c = FMG_AGENT.locate({ x: 1230, y: 60 }); const sel = FMG_AGENT.select("cells", { cells: [c.cell] }, { land_only: false }); await FMG_AGENT.apply("setHeight", { selection: sel.id, height: 30, scope: "all" }); return "no error"; }
-    catch (e) { return e.message; } finally { Pack.generate = real; }
+    catch (e) { return e.message; } finally { FMG.Pack.generate = real; }
   });
   check("a crash midway surfaces its message", crashed.includes("simulated crash"), crashed.slice(0, 60));
   check("a crash midway is flagged dirty (the server will restore the map)", (await A(() => FMG_AGENT.lastFailureLeftMapDirty())) === true);
@@ -265,7 +267,7 @@ await restoreBase();
   const cs = await A(([p]) => FMG_AGENT.apply("createState", { x: p[0], y: p[1], name: "Newlandia", color: "#336699" }), [spot.p]);
   check("createState: new state founded", cs.ok && cs.details.name.includes("Newlandia") && cs.details.leftState === spot.oldState, JSON.stringify(cs.details));
   const nid = cs.details.state;
-  const st = await A(([id]) => { const s = pack.states[id]; const b = pack.burgs[s.capital]; return { cells: s.cells, color: s.color, capital: Boolean(b.capital), burgState: b.state, owner: pack.cells.state[s.center], diplo: s.diplomacy.length === pack.states.length, nbs: pack.states[0].diplomacy.length }; }, [nid]);
+  const st = await A(([id]) => { const s = pack.states[id]; const b = pack.burgs[s.capital]; return { cells: s.cells, color: s.color, capital: Boolean(b.capital), burgState: b.state, owner: pack.cells.state[s.center], diplo: s.diplomacy.length === pack.states.length }; }, [nid]);
   check("createState: one cell, its capital city, right owner and colour", st.cells === 1 && st.capital && st.burgState === nid && st.owner === nid && st.color === "#336699", JSON.stringify(st));
   check("createState: diplomacy table covers every state", st.diplo);
   check("createState: figures coherent (cells + unclaimed = land)", await landSum());
@@ -406,7 +408,7 @@ await restoreFeatures();
   check("addMarker: configured type", m1.ok && m1.details.knownType === true, JSON.stringify(m1.details));
   const m2 = await A(([p]) => FMG_AGENT.apply("addMarker", { x: p[0] + 2, y: p[1] + 2, icon: "\u{1F3F0}", name: "Hidden keep" }), [land]);
   check("addMarker: custom emoji marker with a name", m2.ok && m2.details.type === "custom" && (await A(([id]) => pack.markers.find(m => m.i === id)?.name === "Hidden keep" && pack.markers.find(m => m.i === id)?.icon === "\u{1F3F0}", [m2.details.marker])));
-  check("addMarker: shown on the markers layer", await A(() => Layers.isOn("markers")) && (await A(() => FMG_AGENT.list("markers"))).total === before + 2);
+  check("addMarker: shown on the markers layer", await A(() => FMG.Layers.isOn("markers")) && (await A(() => FMG_AGENT.list("markers"))).total === before + 2);
   const rm = await A(([id]) => FMG_AGENT.apply("removeMarker", { marker: id }), [m1.details.marker]);
   check("removeMarker", rm.ok && (await A(() => FMG_AGENT.list("markers"))).total === before + 1);
   // routes
@@ -414,7 +416,7 @@ await restoreFeatures();
   const routesBefore = (await A(() => FMG_AGENT.list("routes"))).total;
   const rt = await A(([p]) => FMG_AGENT.apply("addRoute", { path: p, group: "trails" }), [pts]);
   check("addRoute: trail over land", rt.ok && rt.details.points === 3 && (await A(() => FMG_AGENT.list("routes"))).total === routesBefore + 1, JSON.stringify(rt.details));
-  check("addRoute: link data registered between consecutive cells", await A(([id, p]) => { const [a, b] = [Pack.findCell(p[0][0], p[0][1]), Pack.findCell(p[1][0], p[1][1])]; return pack.cells.routes[a]?.[b] === id && pack.cells.routes[b]?.[a] === id; }, [rt.details.route, pts]));
+  check("addRoute: link data registered between consecutive cells", await A(([id, p]) => { const [a, b] = [FMG.Pack.findCell(p[0][0], p[0][1]), FMG.Pack.findCell(p[1][0], p[1][1])]; return pack.cells.routes[a]?.[b] === id && pack.cells.routes[b]?.[a] === id; }, [rt.details.route, pts]));
   const wet = await A(() => { const c = pack.cells.i.find(i => pack.cells.h[i] < 20); return pack.cells.p[c]; });
   const bad = await A(async ([p, q]) => { try { await FMG_AGENT.apply("addRoute", { path: [p, q] }); return "no error"; } catch (e) { return e.message; } }, [pts[0], wet]);
   check("addRoute: a road into water is refused", bad.includes("water"), bad.slice(0, 70));
@@ -1112,10 +1114,10 @@ await restoreFeatures();
   const original = JSON.parse(before);
   delete restored.camera; delete original.camera;
   check("TASK-09 snapshot undo restores exact parent geography and entities", JSON.stringify(restored) === JSON.stringify(original));
-  await A(() => { window.__task09Generate = Grid.generate; Grid.generate = () => { throw new Error("TASK-09 resample crash"); }; });
+  await A(() => { window.__task09Generate = FMG.Grid.generate; FMG.Grid.generate = () => { throw new Error("TASK-09 resample crash"); }; });
   const failed = await A(async p => { try { await FMG_AGENT.apply("createSubmap", p); return "no error"; } catch (e) { return `${e.message}:${FMG_AGENT.lastFailureLeftMapDirty()}`; } }, args);
   check("TASK-09 partial resample failure is marked dirty for rollback", failed.includes("TASK-09 resample crash:true"));
-  await A(() => { Grid.generate = window.__task09Generate; delete window.__task09Generate; });
+  await A(() => { FMG.Grid.generate = window.__task09Generate; delete window.__task09Generate; });
   await A(t => FMG_AGENT.importMap(t), snap);
   const rolled = JSON.parse(await probe()); delete rolled.camera;
   check("TASK-09 rollback snapshot restores parent after partial failure", JSON.stringify(rolled) === JSON.stringify(original));
@@ -1130,7 +1132,7 @@ await restoreFeatures();
   const preset = await A(() => FMG_AGENT.setLayers({ preset: "topographic" }));
   const expected = ["heightmap", "rivers", "relief", "routes", "burgIcons", "labels", "scaleBar"];
   check("TASK-10 topographic preset has the seven real layer ids", expected.every(id => preset.active.includes(id)) && preset.active.filter(id => preset.available.includes(id)).length === 7);
-  const topo = await A(() => FMG_AGENT.apply("setTopography", { scheme: "natural", contours: true, contourInterval: 8, hachures: true, isolineFills: true }));
+  const topo = await A(() => FMG_AGENT.apply("setTopography", { scheme: "natural", contours: true, contourInterval: 20, hachures: true, isolineFills: true }));
   const paths = await A(() => ({ contours: document.querySelectorAll("#terrs .heightmap-contours path[d]").length, hachures: document.querySelectorAll("#terrs .heightmap-hachures path[d]").length, fills: document.querySelectorAll("#landHeights > path[data-height]").length }));
   check("TASK-10 native contour, hachure and fill paths are drawn", topo.ok && paths.contours > 0 && paths.hachures > 0 && paths.fills > 0, JSON.stringify(paths));
   const preserved = await A(() => JSON.stringify({ opacity: styles.heightmap.groups.landHeights.attrs, ocean: styles.heightmap.groups.oceanHeights, relief: styles.relief, h: Array.from(grid.cells.h), states: pack.states }));
@@ -1143,9 +1145,9 @@ await restoreFeatures();
     check("TASK-10 invalid topography is refused atomically", refused && await A(() => JSON.stringify(styles.heightmap)) === current);
   }
   const land0 = await A(() => JSON.stringify(styles.heightmap.groups.landHeights));
-  await A(() => FMG_AGENT.apply("setTopography", { target: "ocean", scheme: "light", contours: true, contourInterval: 4 }));
-  check("TASK-10 ocean target enables ocean rendering without changing land", await A(() => styles.heightmap.groups.oceanHeights.options.render && styles.heightmap.groups.oceanHeights.options.contours.interval === 4 && !!document.querySelector("#oceanHeights .heightmap-contours path")) && land0 === await A(() => JSON.stringify(styles.heightmap.groups.landHeights)));
-  await A(() => { window.__task10Draw = Layers.draw; Layers.draw = function () { Layers.draw = window.__task10Draw; delete window.__task10Draw; throw new Error("TASK-10 draw crash"); }; });
+  await A(() => FMG_AGENT.apply("setTopography", { target: "ocean", scheme: "light", contours: true, contourInterval: 50 }));
+  check("TASK-10 ocean target enables ocean rendering without changing land", await A(() => styles.heightmap.groups.oceanHeights.options.render && styles.heightmap.groups.oceanHeights.options.contours.interval === 50 && !!document.querySelector("#oceanHeights .heightmap-contours path")) && land0 === await A(() => JSON.stringify(styles.heightmap.groups.landHeights)));
+  await A(() => { window.__task10Draw = FMG.Layers.draw; FMG.Layers.draw = function () { FMG.Layers.draw = window.__task10Draw; delete window.__task10Draw; throw new Error("TASK-10 draw crash"); }; });
   const failure = await A(async () => { try { await FMG_AGENT.apply("setTopography", { scheme: "olive" }); return false; } catch { return FMG_AGENT.lastFailureLeftMapDirty(); } });
   check("TASK-10 post-mutation render failure is marked dirty", failure);
   await A(t => FMG_AGENT.importMap(t), snap);

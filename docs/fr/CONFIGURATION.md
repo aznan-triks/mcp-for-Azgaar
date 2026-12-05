@@ -166,7 +166,6 @@ Le pont (le code compilé dans Azgaar, `vendor/azgaar/src/agent/config.ts`) a se
 | `downsampleMaxSupersample` | 4 |
 | `downsampleJpegQuality` | 0.92 |
 | `downsampleBlobLifetimeMs` | 5000 |
-| `minContourInterval` | 2 |
 | `insetBackground` | "#fff9ed" |
 | `insetInk` | "#342b22" |
 | `insetCover` | 0.4 |

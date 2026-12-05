@@ -1,6 +1,6 @@
 # Design: AI-driven Azgaar map editing with live visual monitoring
 
-Status (2026-10-16, v0.12.0): TASK-01 to TASK-04 of `docs/plans/` were verified on Linux/Chromium (build, check, npm test, compat, 36 MCP tests). TASK-05 adds opt-in dyadic/Lanczos downsampling to bitmap exports and previews; `npm run build:azgaar`, `npm run check`, `npm test`, `npm run compat`, browser/screenshot tests and 36 MCP E2E tests passed on Linux/Chromium (3840×2160 → 1920×1080 in 77–88 ms). Vendored Azgaar is v1.154.1, pinned in `known-good.json` and upgraded through a guarded overlay pipeline. 18 MCP tools by default (19 with eval), 30+ bridge commands, PBR planetary diptychs, rescue checkpoints, spatial queries, menu/UI/settings control and text-only views. Historical audit details for earlier versions remain below.
+Status (2026-10-16, v0.12.0): TASK-01 to TASK-04 of `docs/plans/` were verified on Linux/Chromium (build, check, npm test, compat, 36 MCP tests). TASK-05 adds opt-in dyadic/Lanczos downsampling to bitmap exports and previews; `npm run build:azgaar`, `npm run check`, `npm test`, `npm run compat`, browser/screenshot tests and 36 MCP E2E tests passed on Linux/Chromium (3840×2160 → 1920×1080 in 77–88 ms). Vendored Azgaar is v1.159.0, pinned in `known-good.json` and upgraded through a guarded overlay pipeline. 18 MCP tools by default (19 with eval), 30+ bridge commands, PBR planetary diptychs, rescue checkpoints, spatial queries, menu/UI/settings control and text-only views. Historical audit details for earlier versions remain below.
 
 ## Goal
 Natural-language instructions -> multimodal AI sees the map -> edits are applied in a frozen, fully local Azgaar FMG -> the user watches the result live in a visible browser window.
@@ -63,7 +63,7 @@ Note: claude.ai in the browser cannot reach a local MCP server; use Claude Deskt
 - Dry-run preview (selection highlighted) before large commits; the user sees it live.
 
 ## Offline and pinned
-- Vendor the official Azgaar v1.154.1 release commit `6d69387f79cff630f0a9eaa45ba5108eb7f65335` into `vendor/azgaar` (no submodule tracking). `known-good.json` pins this ref; `scripts/azgaar.mjs` overlays the bridge, offline fonts and local patches. Upgrades are optional, fail closed on incompatible upstream renderer changes, and are gated by `scripts/compat.mjs`. Keep the upstream MIT licence.
+- Vendor the official Azgaar v1.159.0 release commit `27f484f36a7570ca3698c0758f9a751acc0db92d` into `vendor/azgaar` (no submodule tracking). `known-good.json` pins this ref; `scripts/azgaar.mjs` overlays the bridge, offline fonts and local patches. Upgrades are optional, fail closed on incompatible upstream renderer changes, and are gated by `scripts/compat.mjs`. Keep the upstream MIT licence.
 - Build with `vite build --mode electron`. Default build uses base `/Fantasy-Map-Generator/` and breaks locally.
 - Fonts: all fonts bundled into `public/fonts/`; 0 requests to fonts.gstatic.com.
 - Block service workers in the Playwright context (production non-Electron build registers one).

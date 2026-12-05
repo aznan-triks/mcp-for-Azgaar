@@ -1,5 +1,8 @@
-import { CULTURE_TYPES, type CultureType } from "@/generators/cultures-generator";
-import { abbreviate } from "@/utils";
+import { CULTURE_TYPES, type CultureType } from "@/data/culture-types";
+import { Cultures } from "@/model/society/cultures-generator";
+import { Religions } from "@/model/society/religions-generator";
+import { Layers } from "@/renderers/layers";
+import { abbreviate } from "@/utils/language-utils";
 import { cellAt, round } from "../geometry";
 import { hiddenLayerNote } from "../layers";
 import { AgentError, type Command, type CommandResult, type Params } from "../types";
@@ -58,7 +61,7 @@ const createCulture: Command = {
       culture.code = abbreviate(culture.name, pack.cultures.map(c => c.code) as string[]);
     }
     if (p.color !== undefined) culture.color = hexOrThrow(p.color, "createCulture");
-    const { culturesCollectStatistics } = await import("@/controllers/cultures-editor");
+    const { culturesCollectStatistics } = await import("@/controllers/society/cultures-editor");
     culturesCollectStatistics();
     Layers.draw("cultures");
     return {
@@ -104,7 +107,7 @@ const createReligion: Command = {
       religion.code = abbreviate(religion.name, pack.religions.map(r => r.code) as string[]);
     }
     if (p.color !== undefined) religion.color = hexOrThrow(p.color, "createReligion");
-    const { religionsCollectStatistics } = await import("@/controllers/religions-editor");
+    const { religionsCollectStatistics } = await import("@/controllers/society/religions-editor");
     religionsCollectStatistics();
     Layers.draw("religions");
     return {

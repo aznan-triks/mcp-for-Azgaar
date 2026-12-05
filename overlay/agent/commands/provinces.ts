@@ -1,7 +1,12 @@
 import { color as d3Color, interpolate } from "d3";
-import { Emblems } from "@/generators/emblems-generator";
+import { Burgs } from "@/model/political/burgs-generator";
+import { Emblems } from "@/model/political/emblems-generator";
+import { Provinces } from "@/model/political/provinces-generator";
+import { Names } from "@/model/society/names-generator";
 import { redrawEmblem } from "@/renderers/draw-emblems";
-import { getRandomColor, P } from "@/utils";
+import { Layers } from "@/renderers/layers";
+import { getRandomColor } from "@/utils/color-utils";
+import { P } from "@/utils/probability-utils";
 import { cellAt, round } from "../geometry";
 import { hiddenLayerNote } from "../layers";
 import { AgentError, type Command, type CommandResult, type Params } from "../types";
@@ -84,7 +89,7 @@ const createProvince: Command = {
       neighboursTaken += 1;
     }
 
-    const { collectStatistics } = await import("@/controllers/provinces-editor");
+    const { collectStatistics } = await import("@/controllers/political/provinces-editor");
     collectStatistics();
     Provinces.getPoles();
     Layers.draw("borders", "provinces", "labels");

@@ -1,9 +1,9 @@
 // Azgaar's own list of actions (the "omnibar" commands): editors, overviews, regenerate-anything, exports, charts.
 // Running one is exactly what choosing it in the interface does.
-import { MAP_COMMANDS } from "@/components/map-commands";
-import { viewport } from "@/components/viewport";
+import { MAP_COMMANDS } from "@/app/map-commands";
+import { viewport } from "@/renderers/viewport/viewport";
 import { Services } from "@/services";
-import { getFileName } from "@/utils";
+import { getFileName } from "@/services/io/file-name";
 import { config } from "./config";
 import { type DownsampleFilter, renderSvgSupersampled } from "./downsample";
 import { type InsetOptions, renderInset } from "./inset";
@@ -41,7 +41,7 @@ export async function menuRun(args: Params): Promise<Record<string, unknown>> {
     );
   }
   // The undo snapshot the server takes first is the safety net, so the interface's own "are you sure?" is skipped.
-  if (id.startsWith("regenerate")) sessionStorage.setItem("regenerateFeatureDontAsk", "1");
+  if (id.startsWith("regenerate")) sessionStorage.setItem(`regenerateDontAsk-${id}`, "true"); // key read by confirmRegeneration
   await Promise.resolve(command.run());
   await new Promise(resolve => setTimeout(resolve, config.settleMs));
   return { ran: { id: command.id, name: command.name }, dialogs: openDialogs() };

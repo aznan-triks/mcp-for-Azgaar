@@ -1,5 +1,6 @@
 // Bridge between an external AI controller and the map. Exposes window.FMG_AGENT.
 // Every call returns plain JSON-serialisable data; failures throw AgentError with a message meant for the AI.
+import { mapHistory } from "@/model/map-history";
 import { describeCommands, runCommand } from "./commands";
 import { type AgentConfig, config, configure } from "./config";
 import { downsampleImage } from "./downsample";
@@ -48,7 +49,7 @@ async function setCamera(args: {
   scale?: number;
   duration?: number;
 }): Promise<Record<string, unknown>> {
-  const { zoomTo } = await import("@/components/zoom");
+  const { zoomTo } = await import("@/ui/map/zoom");
   const { width, height } = options.map.graph;
   const x = args.x ?? width / 2;
   const y = args.y ?? height / 2;
@@ -87,7 +88,7 @@ const FMG_AGENT = {
     shapes: SHAPES,
     selectOptions: SELECT_OPTIONS
   }),
-  isReady: () => typeof pack !== "undefined" && Array.isArray(window.mapHistory) && window.mapHistory.length > 0,
+  isReady: () => typeof pack !== "undefined" && mapHistory.length > 0,
   summary,
   textMap,
   uiList,

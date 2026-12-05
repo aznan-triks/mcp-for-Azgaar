@@ -1,3 +1,4 @@
+import { Pack } from "@/model/graph/pack-generator";
 import { config } from "./config";
 import { type Bounds, round } from "./geometry";
 import { AgentError, type ParamSpecs, type Params } from "./types";

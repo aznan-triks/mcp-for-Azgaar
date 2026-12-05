@@ -1,9 +1,14 @@
 import { color, interpolateSpectral, range, scaleSequential } from "d3";
-import { viewport } from "@/components/viewport";
-import { clearLegend, drawLegend, fitLegendBox, type LegendItem, redrawLegend } from "@/renderers/draw-legend";
-import { HeightmapColorSchemes } from "@/renderers/heightmap-color-schemes";
+import { Legends } from "@/model/annotations/legends";
+import { Goods } from "@/model/economy/goods-generator";
+import { convertTemperature, getHeight, getPrecipitation } from "@/model/units";
+import { fitLegendBox, redrawLegend } from "@/renderers/draw-legend";
+import { HeightmapColorSchemes } from "@/renderers/heightmap/heightmap-color-schemes";
+import { Layers } from "@/renderers/layers";
 import { legendPositions } from "@/renderers/legend-positions";
-import { convertTemperature, getHeight, getPrecipitation, si } from "@/utils";
+import { viewport } from "@/renderers/viewport/viewport";
+import type { LegendItem } from "@/types/legend";
+import { si } from "@/utils/number-utils";
 import { config } from "../config";
 import { AgentError, type Command, type CommandResult, type Params } from "../types";
 
@@ -55,9 +60,8 @@ const clean = (text: unknown): string =>
     .replace(/\s+/g, " ")
     .trim();
 // a hatch pattern (zones) is kept as it is: it has no commas and Azgaar draws it the same way
-const hex = (css: string | undefined): string =>
+const hex = (css: string | null | undefined): string =>
   /^url\(#[\w-]+\)$/.test(css ?? "") ? (css as string) : (color(css ?? "")?.formatHex() ?? "");
-const attrColor = (id: string, attr: string): string => hex(document.getElementById(id)?.getAttribute(attr) ?? "");
 
 type Builder = (p: Params) => { items: LegendItem[]; notes?: string[] };
 
@@ -146,7 +150,7 @@ const builders: Record<Exclude<LegendLayer, "custom">, Builder> = {
   },
   precipitation: () => {
     const wettest = Math.max(...Array.from(grid.cells.prec as ArrayLike<number>));
-    const circle = attrColor("prec", "fill") || attrColor("prec", "stroke");
+    const circle = hex(styles.precipitation.attrs.fill) || hex(styles.precipitation.attrs.stroke);
     return {
       items: config.legendRainSamples.map(f => [
         `r${f}`,
@@ -163,15 +167,23 @@ const builders: Record<Exclude<LegendLayer, "custom">, Builder> = {
     const per = (extra: number): string => si(Math.round((bar * 5 * rate) / extra));
     return {
       items: [
-        ["rural", attrColor("rural", "stroke"), `Rural: a line ${bar} units tall is about ${per(1)} people`],
-        ["urban", attrColor("urban", "stroke"), `Towns: a line ${bar} units tall is about ${per(urbanisation)} people`]
+        [
+          "rural",
+          hex(styles.population.groups.rural.attrs.stroke),
+          `Rural: a line ${bar} units tall is about ${per(1)} people`
+        ],
+        [
+          "urban",
+          hex(styles.population.groups.urban.attrs.stroke),
+          `Towns: a line ${bar} units tall is about ${per(urbanisation)} people`
+        ]
       ]
     };
   },
   goods: () => ({
     // the goods the layer shows (the ones switched on in the Goods editor), best-valued first
-    items: pack.goods
-      .filter(g => g.visible)
+    items: options.map.goods
+      .filter(g => Goods.isDisplayed(g))
       .sort((a, b) => b.value - a.value)
       .map(g => [g.i, hex(g.color), clean(g.name)]),
     notes: ["Only the goods shown on the Goods layer are listed; switch more on in the Goods editor."]
@@ -197,7 +209,7 @@ const builders: Record<Exclude<LegendLayer, "custom">, Builder> = {
     return {
       items: Object.entries(names)
         .filter(([group]) => groups.has(group))
-        .map(([group, label]) => [group, attrColor(group, "stroke"), label]),
+        .map(([group, label]) => [group, hex(styles.routes.groups[group]?.attrs.stroke), label]),
       notes: ["The swatch shows the line colour; roads are dashed long, trails short, sea routes dotted."]
     };
   }
@@ -245,6 +257,12 @@ function place(title: string, p: Params): void {
   fitLegendBox();
 }
 
+/** Same as the native LegendBoxes.hide, without its redraw: an auto-placed box gives its slot back. */
+function hideBox(name: string): void {
+  Legends.remove(name);
+  legendPositions.release(name);
+}
+
 const legend: Command = {
   name: "legend",
   description:
@@ -277,15 +295,17 @@ const legend: Command = {
   run(p: Params): CommandResult {
     const action = p.action as (typeof ACTIONS)[number];
     if (action === "hide_all") {
-      clearLegend();
+      for (const { name } of [...pack.legends]) hideBox(name);
+      Layers.draw("legend");
       return { ok: true, message: "All legend boxes hidden", changed: 1 };
     }
     const layer = p.layer as LegendLayer | undefined;
     const title = clean(p.title) || (layer ? DEFAULT_TITLES[layer] : "");
     if (!title) throw new AgentError("legend: give `layer` or `title`");
     if (action === "hide") {
-      const had = Boolean(document.querySelector(`#legend > g[data-legend="${CSS.escape(title)}"]`));
-      clearLegend(title);
+      const had = Legends.has(title);
+      hideBox(title);
+      Layers.draw("legend");
       return {
         ok: true,
         message: had ? `Legend "${title}" hidden` : `No legend "${title}" was shown`,
@@ -306,7 +326,8 @@ const legend: Command = {
 
     const built = layer === "custom" ? { items: parseItems(String(p.items ?? "")) } : builders[layer](p);
     if (!built.items.length) throw new AgentError(`legend: nothing to show for ${layer} on this map`);
-    drawLegend(title, built.items);
+    Legends.set(title, built.items); // the box is map data now; the legend layer draws it (same as LegendBoxes.show)
+    Layers.draw("legend");
     place(title, p);
     const notes = [...(built.notes ?? [])];
     if (built.items.length > config.legendLongItems)

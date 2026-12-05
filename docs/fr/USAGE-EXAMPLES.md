@@ -37,7 +37,7 @@ map_apply {"command": "setCapital", "params": {"state": 12, "burg": 772}}
 ```bash
 map_apply {"command": "shapeCone", "params": {"x": 700, "y": 500, "radius": 90, "peak": 95}}
 map_layers {"show": ["heightmap"]}
-map_apply {"command": "setTopography", "params": {"scheme": "natural", "contours": true, "contourInterval": 8, "hachures": true}}
+map_apply {"command": "setTopography", "params": {"scheme": "natural", "contours": true, "contourInterval": 20, "hachures": true}}
 ```
 
 Le `scope: land` par défaut gèle côtes et lacs : seules les altitudes bougent. Relever un plateau maritime demande `scope: "all"`, qui reconstruit la carte et renumérote les cellules — la réponse le dit. `setTopography` dessine ensuite le relief de ce terrain (annulable, styles uniquement, jamais les données).

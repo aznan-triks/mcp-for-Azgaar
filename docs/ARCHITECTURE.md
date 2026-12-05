@@ -26,9 +26,8 @@ Azgaar is not stored here. `scripts/azgaar.mjs` downloads a tag/commit and appli
 
 1. copy `overlay/agent` to `src/agent`, `overlay/fonts` to `public/fonts` and the few guarded upstream files of `overlay/azgaar/src` over their upstream originals (the 3D view; they are replaced only if the upstream file is the exact version they were made from);
 2. add `import "@/agent"` to `src/main.ts`;
-3. add `export` to six internal functions, wherever Azgaar keeps them (so file moves do not matter);
-4. two small upstream fixes (States editor refresh with the dialog closed; null deity in the religion name generator);
-5. point bundled fonts to local files (fully offline).
+3. add `export` to five internal functions, wherever Azgaar keeps them (so file moves do not matter);
+4. point bundled fonts to local files (fully offline).
 
 Required patches missing = "not compatible yet" (clear message, nothing replaced). `npm run update` also builds the new version beside the old one and runs `scripts/compat.mjs` before switching. `known-good.json` is the version everything was last tested against.
 

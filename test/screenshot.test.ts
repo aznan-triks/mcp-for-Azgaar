@@ -134,7 +134,7 @@ describe("screenshot size guard", { timeout: 180000 }, () => {
     try {
       const page = await session.ensure();
       await page.waitForTimeout(8000); // Azgaar opens its notes after 6 s
-      const dialogs = await page.locator(".ui-dialog:visible").count();
+      const dialogs = await page.locator(".dialog-window:visible").count();
       assert.equal(dialogs, 0, "no dialog may cover the map");
     } finally {
       await session.close();

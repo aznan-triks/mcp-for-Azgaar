@@ -1,7 +1,7 @@
-import { ENTITY_TYPES, type EntityRef, MapEntities } from "@/components/map-entities";
-import { Lore } from "@/generators/lore";
-import { Notes } from "@/generators/notes";
-import { isSafeHtml } from "@/utils/validationUtils";
+import { ENTITY_TYPES, type EntityRef, MapEntities } from "@/model/map-entities";
+import { Lore } from "@/model/story/lore";
+import { Notes } from "@/model/story/notes";
+import { isSafeHtml } from "@/utils/validation-utils";
 import { AgentError, type Command, type CommandResult, type Params } from "../types";
 
 // The strip rules mirror isSafeHtml's allowlists: anything still unsafe afterwards is rejected, never stored.

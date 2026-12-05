@@ -1,3 +1,6 @@
+import { mapHistory } from "@/model/map-history";
+import { Services } from "@/services";
+import { restoreAnnotations } from "./commands/annotate";
 import { config } from "./config";
 import { dropSelections, restoreSelections, snapshotSelections } from "./selection";
 import { AgentError } from "./types";
@@ -21,6 +24,7 @@ export async function importMap(text: string, keepSelections = false): Promise<v
     await new Promise(resolve => setTimeout(resolve, 50));
   }
   await new Promise(resolve => setTimeout(resolve, config.settleMs));
+  restoreAnnotations(text);
   // A loaded map brings its own cell numbering: selections made on the previous map would point at
   // arbitrary cells of the new one (a loaded file); undo, redo and rollback keep them, re-found by position.
   if (kept) restoreSelections(kept);

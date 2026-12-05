@@ -1,3 +1,6 @@
+import { Pack } from "@/model/graph/pack-generator";
+import { Military } from "@/model/political/military-generator";
+import { Layers } from "@/renderers/layers";
 import { REGIMENT_ID_BASE as REGIMENT_ID_FACTOR } from "../config";
 import { AgentError, type Command, type CommandResult, type ParamSpecs, type Params } from "../types";
 

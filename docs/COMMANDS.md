@@ -19,7 +19,7 @@ These are the arguments of `map_apply` (edit commands) and `map_select` (selecti
 | [`regenerateZones`](#regeneratezones) | Regenerate the event zones (invasion, rebels, proselytism, crusade, disease, disaster, eruption, avalanche, fa... |
 | [`setDiplomacy`](#setdiplomacy) | Set a bilateral relation, its inverse (Vassal/Suzerain), and record the change in the chronicle. |
 | [`resetDiplomacy`](#resetdiplomacy) | Regenerate all diplomatic relations and their chronicle using Azgaar's generator. |
-| [`addChronicleEvent`](#addchronicleevent) | Append an escaped chronicle event. Newlines in text separate its paragraphs. |
+| [`addChronicleEvent`](#addchronicleevent) | Append a custom chronicle event dated today. Newlines in text separate its paragraphs. |
 | [`clearChronicle`](#clearchronicle) | Clear the historical chronicle without changing bilateral relations. |
 | [`addRegiment`](#addregiment) | Raise a regiment or fleet. Creation takes stateId and map coordinates, returns both id forms. |
 | [`updateRegiment`](#updateregiment) | Update a regiment's name, composition, naval flag or icon. |
@@ -78,7 +78,7 @@ Write or replace the rich-text note of an entity (state, province, burg, marker,
 | Parameter | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | string | no | Note key from map_list kind=notes, e.g. "state:3" (regiment: "regiment:3-2") |
-| `entity_type` | one of: `state`, `province`, `burg`, `marker`, `river`, `route`, `feature`, `zone`, `journey`, `market`, `regiment`, `addedLabel`, `culture`, `religion`, `biome`, `good` | no | Entity type: state, province, burg, marker, river, route, feature, zone, journey, market, regiment, addedLabel, culture, religion, biome, good |
+| `entity_type` | one of: `state`, `province`, `burg`, `marker`, `river`, `route`, `feature`, `zone`, `journey`, `event`, `market`, `regiment`, `addedLabel`, `culture`, `religion`, `biome`, `good` | no | Entity type: state, province, burg, marker, river, route, feature, zone, journey, event, market, regiment, addedLabel, culture, religion, biome, good |
 | `entity_id` | integer (min 0) | no | Entity id inside its type |
 | `entity_sub` | integer (min 0) | no | Only for regiments: the regiment's own id inside its state |
 | `html` | string | yes | Note HTML from the notes-editor subset; scripts, iframes, event handlers and javascript: URLs are stripped |
@@ -90,7 +90,7 @@ Append HTML to an entity's existing note (same safety rules as setNote).
 | Parameter | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | string | no | Note key from map_list kind=notes, e.g. "state:3" (regiment: "regiment:3-2") |
-| `entity_type` | one of: `state`, `province`, `burg`, `marker`, `river`, `route`, `feature`, `zone`, `journey`, `market`, `regiment`, `addedLabel`, `culture`, `religion`, `biome`, `good` | no | Entity type: state, province, burg, marker, river, route, feature, zone, journey, market, regiment, addedLabel, culture, religion, biome, good |
+| `entity_type` | one of: `state`, `province`, `burg`, `marker`, `river`, `route`, `feature`, `zone`, `journey`, `event`, `market`, `regiment`, `addedLabel`, `culture`, `religion`, `biome`, `good` | no | Entity type: state, province, burg, marker, river, route, feature, zone, journey, event, market, regiment, addedLabel, culture, religion, biome, good |
 | `entity_id` | integer (min 0) | no | Entity id inside its type |
 | `entity_sub` | integer (min 0) | no | Only for regiments: the regiment's own id inside its state |
 | `html` | string | yes | Note HTML from the notes-editor subset; scripts, iframes, event handlers and javascript: URLs are stripped |
@@ -102,7 +102,7 @@ Delete an entity's note entirely (the entity itself is untouched).
 | Parameter | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | string | no | Note key from map_list kind=notes, e.g. "state:3" (regiment: "regiment:3-2") |
-| `entity_type` | one of: `state`, `province`, `burg`, `marker`, `river`, `route`, `feature`, `zone`, `journey`, `market`, `regiment`, `addedLabel`, `culture`, `religion`, `biome`, `good` | no | Entity type: state, province, burg, marker, river, route, feature, zone, journey, market, regiment, addedLabel, culture, religion, biome, good |
+| `entity_type` | one of: `state`, `province`, `burg`, `marker`, `river`, `route`, `feature`, `zone`, `journey`, `event`, `market`, `regiment`, `addedLabel`, `culture`, `religion`, `biome`, `good` | no | Entity type: state, province, burg, marker, river, route, feature, zone, journey, event, market, regiment, addedLabel, culture, religion, biome, good |
 | `entity_id` | integer (min 0) | no | Entity id inside its type |
 | `entity_sub` | integer (min 0) | no | Only for regiments: the regiment's own id inside its state |
 
@@ -188,7 +188,7 @@ _No parameters._
 
 ### addChronicleEvent
 
-Append an escaped chronicle event. Newlines in text separate its paragraphs.
+Append a custom chronicle event dated today. Newlines in text separate its paragraphs.
 
 | Parameter | Type | Required | Meaning |
 |---|---|---|---|
@@ -749,7 +749,7 @@ Configure native heightmap contour lines, slope hachures, hypsometric fills and 
 | `target` | one of: `land`, `ocean`, `both` | no | Height bands to configure; default land |
 | `scheme` | string | no | Native registered color scheme (bright, light, natural, green, olive, livid, monochrome); unknown names refused |
 | `contours` | boolean | no | Show smooth elevation contour lines |
-| `contourInterval` | integer (min 2, max 20) | no | Contour interval in native height units (2..20) |
+| `contourInterval` | integer (min 10, max 2000) | no | Contour interval in the map height unit, one of 10, 20, 50, 100, 200, 500, 1000, 2000 |
 | `hachures` | boolean | no | Show downhill tapered slope hachures |
 | `isolineFills` | boolean | no | Show colored hypsometric fills (false = line-only; requires contours or hachures) |
 | `terracing` | number (min 0, max 20) | no | Native terrace shadow strength, 0 disables |

@@ -1,8 +1,9 @@
-import { Emblems } from "@/generators/emblems-generator";
-import type { State } from "@/generators/states-generator";
+import { Burgs } from "@/model/political/burgs-generator";
+import type { State } from "@/model/political/states-generator";
+import { States } from "@/model/political/states-generator";
 import { redrawEmblem, removeEmblem } from "@/renderers/draw-emblems";
+import { Layers } from "@/renderers/layers";
 import { unfog } from "@/renderers/overlays/fogging";
-import { getRandomColor } from "@/utils";
 import { cellAt, round } from "../geometry";
 import { hiddenLayerNote } from "../layers";
 import { refreshStatistics } from "../queries";
@@ -26,83 +27,27 @@ const createState: Command = {
   },
   async run(p: Params): Promise<CommandResult> {
     const [x, y] = [round(p.x as number, 2), round(p.y as number, 2)];
-    const { cells, states, burgs } = pack;
+    const { cells, burgs } = pack;
     const center = cellAt(x, y);
     if (cells.h[center] < 20) throw new AgentError(`(${x}, ${y}) is in the water: a state needs a land cell`);
     if (p.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(p.color as string))
       throw new AgentError("createState: color must be a 6-digit hex like #aa3355"); // const-ok: format hint
-    let burgId = cells.burg[center];
-    if (burgId && burgs[burgId].capital)
+    const existing = cells.burg[center];
+    if (existing && burgs[existing].capital)
       throw new AgentError(
-        `Cell ${center} already holds the capital of state ${burgs[burgId].state}: pick another point`
+        `Cell ${center} already holds the capital of state ${burgs[existing].state}: pick another point`
       );
-    const createdBurg = !burgId;
-    if (!burgId) {
-      burgId = Burgs.add(x, y);
-      redrawEmblem("burg", burgId);
-    }
-
-    // Same steps as the "add state" tool of the states editor.
+    const createdBurg = !existing;
     const oldState = cells.state[center];
-    const newState = states.length;
-    burgs[burgId].capital = 1;
-    burgs[burgId].state = newState;
-    Burgs.changeGroup(burgs[burgId], null);
-
-    const culture = cells.culture[center];
-    const baseName = center % 5 === 0 ? (burgs[burgId].name ?? "") : Names.getCulture(culture);
-    const name = (p.name as string | undefined) ?? Names.getState(baseName, culture);
-    const color = (p.color as string | undefined) ?? getRandomColor();
-    const coa = Emblems.generate(burgs[burgId].coa, 0.4, null, pack.cultures[culture].type);
-    coa.shield = Emblems.getShield(culture, undefined);
-
-    const diplomacy = states.map(s => {
-      if (!s.i || s.removed) return "x";
-      if (!oldState) {
-        s.diplomacy?.push("Neutral");
-        return "Neutral";
-      }
-      let relation = states[oldState].diplomacy?.[s.i] as string;
-      if (s.i === oldState) relation = "Enemy";
-      else if (relation === "Ally" || relation === "Friendly" || relation === "Vassal") relation = "Suspicion";
-      else if (relation === "Suspicion") relation = "Neutral";
-      else if (relation === "Enemy" || relation === "Rival") relation = "Friendly";
-      else if (relation === "Suzerain") relation = "Enemy";
-      s.diplomacy?.push(relation);
-      return relation;
-    });
-    diplomacy.push("x");
-    states[0].diplomacy?.push([
-      `Independance declaration`,
-      `${name} declared its independance from ${states[oldState].name}`
-    ] as unknown as string);
-
-    cells.state[center] = newState;
-    cells.province[center] = 0;
-    states.push({
-      i: newState,
-      name,
-      diplomacy,
-      provinces: [],
-      color,
-      expansionism: 0.5,
-      capital: burgId,
-      type: "Generic",
-      center,
-      culture,
-      military: [],
-      alert: 1,
-      coa
-    } as unknown as State);
-
-    States.getPoles();
-    States.findNeighbors();
-    States.collectStatistics();
-    States.defineStateForms([newState]);
-    States.adjustProvinces([cells.province[center]]);
-    Layers.draw("burgIcons", "labels", "routes");
+    // The states editor's "add state" tool: capital, name, emblem, relations and figures are set natively.
+    const newState = States.add(x, y);
+    if (p.name !== undefined) States.rename(newState, p.name as string);
+    if (p.color !== undefined) States.recolor(newState, p.color as string);
+    const burgId = pack.states[newState].capital;
+    const color = pack.states[newState].color;
+    if (createdBurg) redrawEmblem("burg", burgId);
     redrawEmblem("state", newState);
-    Layers.draw("states", "borders");
+    Layers.draw("burgIcons", "labels", "routes", "states", "borders");
     refreshStatistics();
     const created = pack.states[newState];
     return {
@@ -223,7 +168,7 @@ const mergeStates: Command = {
     const before = { cells: ruler.cells ?? 0, burgs: ruler.burgs ?? 0 };
     refreshStatistics();
     const gained = absorbed.reduce((n, s) => n + (s.cells ?? 0), 0);
-    const { mergeStates: merge } = await import("@/controllers/states-editor");
+    const { mergeStates: merge } = await import("@/controllers/political/states-editor");
     merge(merged, into, p.as_provinces === true);
     refreshStatistics();
     const after = pack.states[into];

@@ -1,4 +1,6 @@
-import { requireColor } from "@/utils/colorUtils";
+import { Zones } from "@/model/political/zones-generator";
+import { Layers } from "@/renderers/layers";
+import { requireColor } from "@/utils/color-utils";
 import { hiddenLayerNote } from "../layers";
 import { getSelection } from "../selection";
 import { AgentError, type Command, type CommandResult, type Params } from "../types";

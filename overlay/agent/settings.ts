@@ -3,13 +3,13 @@
 // unless the person has "pinned" (locked) them: writing a setting here pins it, the same way the lock icons do,
 // after Azgaar's own schema has validated it.
 
-import { LAYER_PRESETS } from "@/components/options/tabs/layers-tab";
-import { Options } from "@/components/options-model";
-import { mapSchema, optionsSchema } from "@/components/options-schema";
-import { Pins } from "@/components/pins";
+import { LAYER_PRESETS } from "@/app/chrome/tabs/layers-tab";
+import { CULTURE_SETS } from "@/data/culture-sets";
 import { heightmapTemplates } from "@/data/heightmap-templates";
 import { precreatedHeightmaps } from "@/data/precreated-heightmaps";
-import { CULTURE_SETS } from "@/generators/cultures-generator";
+import { Options } from "@/model/options/options-model";
+import { mapSchema, optionsSchema } from "@/model/options/options-schema";
+import { Pins } from "@/model/options/pins";
 import { AgentError, type Params } from "./types";
 
 const SECTIONS = ["generation", "map", "app"] as const;

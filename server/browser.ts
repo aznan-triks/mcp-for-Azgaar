@@ -94,7 +94,8 @@ export class MapSession {
     const { browser } = this.cfg;
     mkdirSync(this.cfg.profileDir, { recursive: true });
     if (releaseStaleProfileLock(this.cfg.profileDir)) this.startupWarnings.push("A stale browser profile lock (left by a crashed browser) was removed.");
-    const base = { headless: browser.headless, viewport: browser.viewport, deviceScaleFactor: 1, serviceWorkers: "block" as const, args: browser.args };
+    // Azgaar picks its interface language (and default units) from the browser: "en" = English with metric units, as the bridge and tools expect
+    const base = { headless: browser.headless, viewport: browser.viewport, deviceScaleFactor: 1, locale: "en", serviceWorkers: "block" as const, args: browser.args };
     if (browser.executablePath) {
       this.usedChannel = null;
       try {

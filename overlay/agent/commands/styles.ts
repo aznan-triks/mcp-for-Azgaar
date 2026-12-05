@@ -1,14 +1,18 @@
 // Visual style: the preset wholesale (same steps as the Style tab) and one value at a time.
 
-import { runEffect } from "@/controllers/style-editor/effects";
-import { StylePreset } from "@/controllers/style-preset";
-import { Styles } from "@/generators/styles";
-import { stylesSchema } from "@/generators/styles-schema";
-import { HeightmapColorSchemes } from "@/renderers/heightmap-color-schemes";
+import { runEffect } from "@/controllers/style/effects";
+import { StylePreset } from "@/controllers/style/style-preset";
+import { CONTOUR_INTERVALS } from "@/data/style-choices";
+import { Styles } from "@/model/styles/styles";
+import { stylesSchema } from "@/model/styles/styles-schema";
+import { HeightmapColorSchemes } from "@/renderers/heightmap/heightmap-color-schemes";
+import { Layers } from "@/renderers/layers";
 import { StylePresetsService, SYSTEM_PRESETS } from "@/services/style-presets";
 import type { StyleElement } from "@/types/styles";
-import { config } from "../config";
 import { AgentError, type Command, type CommandResult, type Params } from "../types";
+
+type ContourInterval = (typeof CONTOUR_INTERVALS)[number];
+const isContourInterval = (v: unknown): v is ContourInterval => CONTOUR_INTERVALS.includes(v as ContourInterval);
 
 const applyStylePreset: Command = {
   name: "applyStylePreset",
@@ -91,9 +95,9 @@ const setTopography: Command = {
     contours: { type: "boolean", description: "Show smooth elevation contour lines" },
     contourInterval: {
       type: "integer",
-      min: config.minContourInterval,
-      max: 20,
-      description: "Contour interval in native height units (2..20)"
+      min: CONTOUR_INTERVALS[0],
+      max: CONTOUR_INTERVALS[CONTOUR_INTERVALS.length - 1],
+      description: `Contour interval in the map height unit, one of ${CONTOUR_INTERVALS.join(", ")}`
     },
     hachures: { type: "boolean", description: "Show downhill tapered slope hachures" },
     isolineFills: {
@@ -109,8 +113,8 @@ const setTopography: Command = {
       throw new AgentError(
         `setTopography: unknown scheme "${p.scheme}". Available: ${HeightmapColorSchemes.names().join(", ")}`
       );
-    if (p.contourInterval !== undefined && (p.contourInterval as number) < config.minContourInterval)
-      throw new AgentError(`setTopography: contourInterval must be >= ${config.minContourInterval}`);
+    if (p.contourInterval !== undefined && !isContourInterval(p.contourInterval))
+      throw new AgentError(`setTopography: contourInterval must be one of ${CONTOUR_INTERVALS.join(", ")}`);
     // Validate the entire prospective node first; no half-applied compound validation failure.
     const candidate = structuredClone(styles.heightmap);
     const groups =
@@ -129,7 +133,7 @@ const setTopography: Command = {
       put("scheme", p.scheme);
       put("terracing", p.terracing);
       if (p.contourInterval !== undefined) {
-        node.contours.interval = p.contourInterval as number;
+        node.contours.interval = p.contourInterval as ContourInterval;
         patches.push([`heightmap.groups.${group}.options.contours.interval`, p.contourInterval]);
       }
       if (p.contours !== undefined || p.hachures !== undefined || p.isolineFills !== undefined) {
