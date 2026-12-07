@@ -183,9 +183,17 @@ export async function renderSvgSupersampled(
   return result;
 }
 
+function detectMime(base64: string, explicit?: "image/png" | "image/jpeg" | "image/webp"): string {
+  if (explicit) return explicit;
+  if (base64.startsWith("/9j/")) return "image/jpeg";
+  if (base64.startsWith("UklGR")) return "image/webp";
+  return "image/png";
+}
+
 /** Bridge entry point for Chromium's supersampled PNG screenshot (also used by map_view). */
 export async function downsampleImage(args: {
   base64: string;
+  inputMimeType?: "image/png" | "image/jpeg" | "image/webp";
   mimeType: "image/png" | "image/jpeg";
   width: number;
   height: number;
@@ -194,7 +202,8 @@ export async function downsampleImage(args: {
 }): Promise<{ base64: string; width: number; height: number; downsampleMs: number; reusedSource: boolean }> {
   dimensions(args.width, args.height);
   if (!/^[A-Za-z0-9+/=]+$/.test(args.base64)) throw new AgentError("downsample: invalid base64 image");
-  const image = await loadImage(`data:image/png;base64,${args.base64}`);
+  const inputMime = detectMime(args.base64, args.inputMimeType);
+  const image = await loadImage(`data:${inputMime};base64,${args.base64}`);
   dimensions(image.naturalWidth, image.naturalHeight);
   const source = draw(image, image.naturalWidth, image.naturalHeight);
   const started = performance.now();

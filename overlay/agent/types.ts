@@ -1,6 +1,6 @@
 /** Parameter description, used both for validation and for the tool listing shown to the AI. */
 export interface ParamSpec {
-  type: "number" | "integer" | "string" | "boolean" | "integers" | "units" | "points" | "path" | "record" | "scalar";
+  type: "number" | "integer" | "string" | "boolean" | "integers" | "units" | "points" | "path" | "scalar";
   description: string;
   required?: boolean;
   min?: number;

@@ -1,10 +1,10 @@
 // Tools that open the rest of Azgaar to the AI: file exports, Azgaar's own action menu, the interface itself,
 // and the generation settings. Registered next to the core tools (see tools.ts).
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { captureInset, insetSchema } from "./inset.ts";
+import { uniqueFile } from "./files.ts";
+import { captureInset, fitInlineImage, insetSchema } from "./inset.ts";
 import type { MapSession } from "./browser.ts";
 import type { Config } from "./config.ts";
 import type { History } from "./history.ts";
@@ -154,12 +154,12 @@ export function registerExtraTools(kit: Kit): void {
             downsampleMs = captured.downsampleMs;
           }
           const base = name ? safeName(name) : `map-${new Date().toISOString().replace(/[:.]/g, "-")}`;
-          file = join(cfg.exportsDir, `${base}.${fmt === "png" ? "png" : "jpg"}`);
+          file = uniqueFile(cfg.exportsDir, base, fmt === "png" ? ".png" : ".jpg");
           writeFileSync(file, picture);
           bytes = picture.length;
         } else if (fmt === "map") {
           const base = name ? safeName(name) : `map-${new Date().toISOString().replace(/[:.]/g, "-")}`;
-          file = join(cfg.exportsDir, `${base}.map`);
+          file = uniqueFile(cfg.exportsDir, base, ".map");
           writeFileSync(file, await session.call<string>("exportMap"));
           bytes = statSync(file).size;
         } else {
@@ -192,8 +192,13 @@ export function registerExtraTools(kit: Kit): void {
           if (bytes <= limit) content.push({ type: "image", data: picture.toString("base64"), mimeType: MIME[fmt === "png" ? ".png" : ".jpg"] });
           else {
             if (inset) {
-              const shot = await session.call<{ base64: string }>("downsampleImage", { base64: picture.toString("base64"), width: view.width, height: view.height, mimeType: "image/jpeg", filter: "fast", quality: cfg.view.jpegQuality / 100 });
-              content.push({ type: "image", data: shot.base64, mimeType: "image/jpeg" });
+              content.push(
+                await fitInlineImage(session, picture.toString("base64"), outW, outH, limit, cfg.view.jpegQuality, {
+                  maxWidth: view.width,
+                  maxHeight: view.height,
+                  inputMimeType: fmt === "png" ? "image/png" : "image/jpeg"
+                })
+              );
             } else {
               const shot = await session.screenshot({ maxBytes: limit });
               content.push({ type: "image", data: shot.data.toString("base64"), mimeType: shot.mimeType });
@@ -256,16 +261,17 @@ export function registerExtraTools(kit: Kit): void {
       const limit = max_image_bytes ?? cfg.view.maxImageBytes;
       mkdirSync(cfg.exportsDir, { recursive: true });
       const base = name ? safeName(name) : `map-3d-${mode}-${new Date().toISOString().replace(/[:.]/g, "-")}`;
-      const preview = async (): Promise<Content> => {
-        const small = await session.call<{ data: string; mimeType: string }>("capture3d", "jpeg", cfg.view.jpegQuality);
-        return { type: "image", data: small.data, mimeType: small.mimeType };
-      };
       const take = async (label: string | null): Promise<void> => {
         const pic = await session.call<{ data: string; mimeType: string; width: number; height: number }>("capture3d", fmt, cfg.view3d.quality);
         const bytes = Buffer.from(pic.data, "base64");
-        const file = join(cfg.exportsDir, `${base}${label ? `-${label}` : ""}.${fmt === "jpeg" ? "jpg" : fmt}`);
+        const file = uniqueFile(cfg.exportsDir, `${base}${label ? `-${label}` : ""}`, `.${fmt === "jpeg" ? "jpg" : fmt}`);
         writeFileSync(file, bytes);
-        const inline: Content = bytes.length <= limit && fmt !== "webp" ? { type: "image", data: pic.data, mimeType: pic.mimeType } : await preview();
+        const inline: Content =
+          bytes.length <= limit && fmt !== "webp"
+            ? { type: "image", data: pic.data, mimeType: pic.mimeType }
+            : await fitInlineImage(session, pic.data, pic.width, pic.height, limit, cfg.view.jpegQuality, {
+                inputMimeType: pic.mimeType as "image/png" | "image/jpeg" | "image/webp"
+              });
         shots.push({ label: label ?? mode, file, widthPx: pic.width, heightPx: pic.height, bytes: bytes.length, inline });
       };
       try {
@@ -291,7 +297,7 @@ export function registerExtraTools(kit: Kit): void {
           if (rotation && rotation.x !== 0) notes.push("rotation.x is ignored with hemispheres diptych (the two views are centred on the west and east halves of the map)");
           const span = Number(globeInfo?.mapLongitudeDegrees ?? 0);
           const shift = span * cfg.view3d.hemisphereOffset;
-          const pic = await session.call<{ data: string; mimeType: string; width: number; height: number }>(
+          const pic = await session.call<{ data: string; mimeType: string; width: number; height: number; finished?: boolean }>(
             "captureDiptych",
             fmt,
             cfg.view3d.quality,
@@ -299,23 +305,16 @@ export function registerExtraTools(kit: Kit): void {
             rotation?.y ?? 0,
             distance
           );
+          if (pic.finished === false) notes.push("one of the diptych hemispheres was still changing when the wait ran out: ask again, or lower texture_resolution");
           const bytes = Buffer.from(pic.data, "base64");
-          const file = join(cfg.exportsDir, `${base}-diptych.${fmt === "jpeg" ? "jpg" : fmt}`);
+          const file = uniqueFile(cfg.exportsDir, `${base}-diptych`, `.${fmt === "jpeg" ? "jpg" : fmt}`);
           writeFileSync(file, bytes);
-          let inline: Content;
-          if (bytes.length <= limit && fmt !== "webp") {
-            inline = { type: "image", data: pic.data, mimeType: pic.mimeType };
-          } else {
-            const smallDipt = await session.call<{ data: string; mimeType: string }>(
-              "captureDiptych",
-              "jpeg",
-              cfg.view.jpegQuality,
-              shift,
-              rotation?.y ?? 0,
-              distance
-            );
-            inline = { type: "image", data: smallDipt.data, mimeType: smallDipt.mimeType };
-          }
+          const inline: Content =
+            bytes.length <= limit && fmt !== "webp"
+              ? { type: "image", data: pic.data, mimeType: pic.mimeType }
+              : await fitInlineImage(session, pic.data, pic.width, pic.height, limit, cfg.view.jpegQuality, {
+                  inputMimeType: pic.mimeType as "image/png" | "image/jpeg" | "image/webp"
+                });
           shots.push({ label: "diptych", file, widthPx: pic.width, heightPx: pic.height, bytes: bytes.length, inline });
         } else if (hemisphereMode === "both") {
           if (rotation && rotation.x !== 0) notes.push("rotation.x is ignored with hemispheres both (the two views are centred on the west and east halves of the map)");
@@ -383,11 +382,21 @@ export function registerExtraTools(kit: Kit): void {
       else if (action === "get") result = await session.call("uiGet", args);
       else if (action === "close_dialogs") result = await session.call("uiCloseDialogs", args);
       else if (action === "upload") {
-        if (!path || !existsSync(path)) throw new Error(`map_ui upload: "path" must be an existing file (got ${path ?? "nothing"})`);
-        const target = args.selector ?? (args.id ? `[id="${args.id.replace(/"/g, "")}"]` : undefined);
+        if (!path || !existsSync(path) || !statSync(path).isFile())
+          throw new Error(`map_ui upload: "path" must be an existing file (not a directory; got ${path ?? "nothing"})`);
+        const escapedId = args.id ? args.id.replace(/\\/g, "\\\\").replace(/"/g, '\\"') : undefined;
+        const target = args.selector ?? (escapedId ? `[id="${escapedId}"]` : undefined);
         result = await undoable(`ui upload ${args.id ?? args.selector ?? args.text ?? args.ref}`, async () => {
           const page = await session.ensure();
-          const isFileInput = target ? await page.evaluate(sel => (document.querySelector(sel) as HTMLInputElement | null)?.type === "file", target) : false;
+          const isFileInput = target
+            ? await page.evaluate(sel => {
+                try {
+                  return (document.querySelector(sel) as HTMLInputElement | null)?.type === "file";
+                } catch {
+                  throw new Error(`map_ui upload: invalid selector "${sel}"`);
+                }
+              }, target)
+            : false;
           if (isFileInput && target) await session.setInputFile(target, path);
           else await session.uploadViaPicker(() => session.call("uiClick", args), path);
           await settle();

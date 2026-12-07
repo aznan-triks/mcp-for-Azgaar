@@ -21,7 +21,7 @@ const SCOPE: ParamSpecs[string] = {
   type: "string",
   enum: SCOPES,
   description:
-    "land = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all (default) = no restriction"
+    "land (default) = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all = no restriction (allows moving coastlines and triggers a full rebuild)"
 };
 const RIVERS: ParamSpecs[string] = {
   type: "string",

@@ -529,6 +529,7 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
     const loaded = json(await ok("map_file", { action: "load", path: target }));
     assert.equal(loaded.loaded, target);
     assert.equal((await call("map_file", { action: "load", path: "relative/x.map" })).isError, true, "a relative path is refused");
+    assert.equal((await call("map_file", { action: "load", name: "path-source", path: target })).isError, true, "name and path together are refused");
     assert.equal((await call("map_file", { action: "save", name: "x", path: target })).isError, true, "path only works with load");
   });
 
@@ -774,7 +775,11 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
     assert.deepEqual(json(await ok("map_summary")).camera, before.camera);
     const small = await ok("map_export", { inset, max_image_bytes: 10000, name: "regional-preview" });
     assert.ok(small.content.some(p => p.type === "image" && p.mimeType === "image/jpeg"));
-    await ok("map_export", { inset, format: "jpeg", name: "regional-jpeg" });
+    const smallLowRes = await ok("map_export", { inset, width: 640, max_image_bytes: 10000, name: "regional-preview-small" });
+    assert.ok(smallLowRes.content.some(p => p.type === "image" && p.mimeType === "image/jpeg"), "a sub-viewport inset still produces a preview without upscaling");
+    const repeat1 = json(await ok("map_export", { inset, format: "jpeg", name: "regional-jpeg" }));
+    const repeat2 = json(await ok("map_export", { inset, format: "jpeg", name: "regional-jpeg" }));
+    assert.notEqual(repeat1.file, repeat2.file, "repeated exports with the same name never overwrite each other");
     for (const bad of [{ format: "svg", inset }, { inset, supersample: 2 }, { inset: { ...inset, x1: 9999 } }])
       assert.ok((await call("map_export", bad)).isError);
     for (const bad of [{ inset, region: { x0: 1, y0: 1, x1: 10, y1: 10 } }, { inset, text_map: true }, { inset, grid: true }, { inset, filter: "fast" }])
@@ -1079,6 +1084,8 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
     assert.equal(json(await ok("map_options", { action: "get" })).generation.template, "archipelago", "the template chosen in the dialog is used");
     const upload = await call("map_ui", { action: "upload", id: "convertImageLoad", path: join(work, "missing.png") });
     assert.ok(upload.isError && /existing file/.test(upload.content[0].text ?? ""), "a missing file is refused");
+    const uploadDir = await call("map_ui", { action: "upload", id: "convertImageLoad", path: work });
+    assert.ok(uploadDir.isError && /existing file/.test(uploadDir.content[0].text ?? ""), "a directory is refused for upload");
   });
 
   it("rolls back an action-menu failure even after it partially changed the map", async () => {

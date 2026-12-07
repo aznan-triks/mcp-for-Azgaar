@@ -23,6 +23,8 @@ cfg.map.height = 720;
 if (process.env.FMG_TEST_CHROMIUM) {
   cfg.browser.executablePath = process.env.FMG_TEST_CHROMIUM;
   cfg.browser.channel = null;
+} else if (process.env.FMG_TEST_CHANNEL) {
+  cfg.browser.channel = process.env.FMG_TEST_CHANNEL;
 }
 cfg.browser.args = (process.env.FMG_TEST_ARGS ?? "").split(",").filter(Boolean);
 

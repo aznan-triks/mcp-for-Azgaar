@@ -413,7 +413,7 @@ Raise (positive delta) or lower (negative) the relief under a selection. Heights
 |---|---|---|---|
 | `selection` | string | yes | Selection id returned by map_select |
 | `delta` | integer (min -100, max 100) | yes | Height change |
-| `scope` | one of: `all`, `land`, `water` | no | land = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all (default) = no restriction |
+| `scope` | one of: `all`, `land`, `water` | no | land (default) = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all = no restriction (allows moving coastlines and triggers a full rebuild) |
 | `rivers` | one of: `keep`, `rebuild` | no | keep (default) = rivers stay exactly as they are (names kept; they may cross new relief); rebuild = rivers, lakes and their names are regenerated from the new relief everywhere |
 
 ### setHeight
@@ -424,7 +424,7 @@ Set the relief under a selection to one height (0-100, sea level 20). Below 20 =
 |---|---|---|---|
 | `selection` | string | yes | Selection id returned by map_select |
 | `height` | integer (min 0, max 100) | yes | Target height |
-| `scope` | one of: `all`, `land`, `water` | no | land = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all (default) = no restriction |
+| `scope` | one of: `all`, `land`, `water` | no | land (default) = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all = no restriction (allows moving coastlines and triggers a full rebuild) |
 | `rivers` | one of: `keep`, `rebuild` | no | keep (default) = rivers stay exactly as they are (names kept; they may cross new relief); rebuild = rivers, lakes and their names are regenerated from the new relief everywhere |
 
 ### smoothHeight
@@ -435,7 +435,7 @@ Smooth the relief under a selection (each cell moves towards the average of its 
 |---|---|---|---|
 | `selection` | string | yes | Selection id returned by map_select |
 | `passes` | integer (min 1, max 10) | no | Number of smoothing passes (default 1) |
-| `scope` | one of: `all`, `land`, `water` | no | land = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all (default) = no restriction |
+| `scope` | one of: `all`, `land`, `water` | no | land (default) = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all = no restriction (allows moving coastlines and triggers a full rebuild) |
 | `rivers` | one of: `keep`, `rebuild` | no | keep (default) = rivers stay exactly as they are (names kept; they may cross new relief); rebuild = rivers, lakes and their names are regenerated from the new relief everywhere |
 
 ### shapeCone
@@ -449,7 +449,7 @@ Raise a mountain or dig a basin around a map point: height is `peak` at the cent
 | `radius` | number (min 1) | yes | Radius (map units) |
 | `peak` | integer (min 0, max 100) | yes | Height at the centre (0-100) |
 | `power` | number (min 0.3, max 4) | no | Falloff shape: 1 linear (default), >1 sharper peak, <1 broader plateau |
-| `scope` | one of: `all`, `land`, `water` | no | land = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all (default) = no restriction |
+| `scope` | one of: `all`, `land`, `water` | no | land (default) = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all = no restriction (allows moving coastlines and triggers a full rebuild) |
 | `rivers` | one of: `keep`, `rebuild` | no | keep (default) = rivers stay exactly as they are (names kept; they may cross new relief); rebuild = rivers, lakes and their names are regenerated from the new relief everywhere |
 
 ### shapeRidge
@@ -462,7 +462,7 @@ Raise a mountain range (or dig a valley/channel) along a path: height is `peak` 
 | `width` | number (min 1) | yes | Half-width of the range (map units) |
 | `peak` | integer (min 0, max 100) | yes | Height on the path (0-100) |
 | `power` | number (min 0.3, max 4) | no | Falloff shape: 1 linear (default), >1 sharper peak, <1 broader plateau |
-| `scope` | one of: `all`, `land`, `water` | no | land = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all (default) = no restriction |
+| `scope` | one of: `all`, `land`, `water` | no | land (default) = only land cells and they stay land (coastlines frozen); water = only water cells and they stay water; all = no restriction (allows moving coastlines and triggers a full rebuild) |
 | `rivers` | one of: `keep`, `rebuild` | no | keep (default) = rivers stay exactly as they are (names kept; they may cross new relief); rebuild = rivers, lakes and their names are regenerated from the new relief everywhere |
 
 ### addBurg

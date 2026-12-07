@@ -61,13 +61,6 @@ function check(key: string, spec: ParamSpecs[string], value: unknown, context: s
       if (!isPointList(value, 2)) fail("must be an array of at least 2 [x, y] points");
       return;
     }
-    case "record": {
-      const entries = isRecord(value) ? Object.entries(value) : null;
-      if (!entries) fail("must be an object of names and numbers");
-      else if (entries.some(([, v]) => typeof v !== "number" || !Number.isFinite(v)))
-        fail("must hold only numbers (counts are whole numbers, checked again by the command)");
-      return;
-    }
     case "scalar": {
       // a plain style value: text, a number or true/false; null is treated as absent above (unsets an attr)
       if (
@@ -79,10 +72,6 @@ function check(key: string, spec: ParamSpecs[string], value: unknown, context: s
       return;
     }
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isPointList(value: unknown, minLength: number): boolean {

@@ -10,7 +10,7 @@ Everything is in one JSON file. Nothing is read from your personal folders, and 
 |---|---|---|
 | `azgaarDist` | `vendor/azgaar/dist-electron/renderer` | Where the built Azgaar lives (the folder the local server serves). Relative to the project. |
 | `mapsDir` | `maps` | Folder for `.map` files: autosave, rescue checkpoints, `map_file` saves. Git-ignored. |
-| `presetsFile` | `layer-presets.json` | File where `map_legend` stores your custom legend presets. |
+| `presetsFile` | `layer-presets.json` | File where `map_layers` stores your saved layer presets (`save_preset`). |
 | `layerPresets` | `{"topography":["lakes","heightmap","rivers","ice","scaleBar"],"biomes":["lakes","biomes","rivers","ice","scaleBar"],"political":["lakes","rivers","states","provinces","borders","ice","labels","burgIcons","scaleBar"],"lore-clean":["lakes","biomes","rivers","labels","scaleBar"],"topographic":["heightmap","rivers","relief","routes","burgIcons","labels","scaleBar"]}` | Named layer groups `map_layers {preset}` and `map_export {layer_preset}` accept, on top of Azgaar's own presets. |
 | `layerPresets.topography` | `["lakes","heightmap","rivers","ice","scaleBar"]` | Lakes, heightmap, rivers, ice, scale bar: reading the land itself. |
 | `layerPresets.biomes` | `["lakes","biomes","rivers","ice","scaleBar"]` | Lakes, biomes, rivers, ice, scale bar. |
@@ -64,8 +64,8 @@ Everything is in one JSON file. Nothing is read from your personal folders, and 
 | `limits.scaleTolerance` | `0.01` | How much the applied camera scale may differ from the asked one before a warning is returned. |
 | `limits.imageBytesMin` | `10000` | Smallest image size limit a call may ask for. |
 | `limits.imageBytesMax` | `5000000` | Largest image size limit a call may ask for. |
-| `limits.mapSizeMin` | `100` | Smallest `mapSize` a generation setting may pin. |
-| `limits.mapSizeMax` | `8000` | Largest `mapSize` a generation setting may pin. |
+| `limits.mapSizeMin` | `100` | Smallest `width` or `height` accepted by `map_file new`. |
+| `limits.mapSizeMax` | `8000` | Largest `width` or `height` accepted by `map_file new`. |
 | `limits.exportTimeoutMs` | `60000` | How long to wait for a browser download (native export). |
 | `limits.mapFileBytesMax` | `200000000` | Largest `.map` file `map_file load` will read (bytes). A bigger file is refused with a message instead of filling the memory. |
 | `azgaarPackage` | `vendor/azgaar/package.json` | Where to read the pinned Azgaar version (used to silence its release notes on first run). |
@@ -176,7 +176,7 @@ The bridge (the code compiled into Azgaar, `vendor/azgaar/src/agent/config.ts`) 
 | `diptychSubtextColor` | "#94a3b8" |
 | `diptychAtmosphereColor` | "rgba(80, 160, 255, 0.45)" |
 | `diptychAtmosphereMidColor` | "rgba(60, 130, 240, 0.15)" |
-| `diptychAtmosphereEndColor` | ? |
+| `diptychAtmosphereEndColor` | "rgba(0, 0, 0, 0)" |
 
 ## Two clients at once?
 

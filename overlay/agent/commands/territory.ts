@@ -69,7 +69,7 @@ const assignState: Command = {
       if (cells.h[cell] < 20) bump(skipped, "water");
       else if (current === target) bump(skipped, "already_in_target");
       else if (p.only_neutral && current !== 0) bump(skipped, "owned_by_a_state");
-      else if (cell === pack.states[current].center) bump(skipped, "capital_cell");
+      else if (current && cell === pack.states[current]?.center) bump(skipped, "capital_cell");
       else changes.set(cell, target);
     }
     if (!changes.size) return { ok: true, message: "Nothing to change", changed: 0, skipped };

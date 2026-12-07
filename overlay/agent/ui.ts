@@ -13,7 +13,12 @@ const CONTROLS =
 const ALSO_MATCHED_MAX = 5; // how many equally good candidates are described to the caller
 
 const refs = new Map<string, HTMLElement>();
+const refByEl = new WeakMap<HTMLElement, string>();
 let refCounter = 0;
+
+function pruneRefs(): void {
+  for (const [ref, el] of refs) if (!el.isConnected) refs.delete(ref);
+}
 
 const visible = (el: Element): boolean => {
   const rect = (el as HTMLElement).getBoundingClientRect();
@@ -31,10 +36,12 @@ function roots(scope: Scope): HTMLElement[] {
 }
 
 function refOf(el: HTMLElement): string {
-  for (const [ref, known] of refs) if (known === el) return ref;
+  const existing = refByEl.get(el);
+  if (existing && refs.get(existing) === el) return existing;
   refCounter += 1;
   const ref = `r${refCounter}`;
   refs.set(ref, el);
+  refByEl.set(el, ref);
   return ref;
 }
 
@@ -116,6 +123,7 @@ export function openDialogs(): { id: string; title: string; text: string }[] {
 
 /** What is on screen to operate: open dialogs (with their text) and their controls, or the side menu, or everything. */
 export function uiList(args: Params = {}): Record<string, unknown> {
+  pruneRefs();
   const scope = scopeOf(args);
   const query = typeof args.query === "string" ? args.query.toLowerCase() : "";
   const includeHidden = args.hidden === true;
@@ -139,8 +147,10 @@ function resolveWithAlternatives(args: Params): Resolved {
   const only = (el: HTMLElement): Resolved => ({ el, alsoMatched: [] });
   if (typeof args.ref === "string") {
     const el = refs.get(args.ref);
-    if (!el?.isConnected)
+    if (!el?.isConnected) {
+      refs.delete(args.ref);
       throw new AgentError(`ui: reference "${args.ref}" is out of date: call map_ui list/find again`);
+    }
     return only(el);
   }
   if (typeof args.id === "string") {

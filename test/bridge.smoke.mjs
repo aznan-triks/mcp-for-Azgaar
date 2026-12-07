@@ -102,7 +102,7 @@ check("capital cell is never taken", resCap.changed === 0 && resCap.skipped.capi
 // ---- burgs
 const free = await A(() => { const c = pack.cells.i.find(i => pack.cells.h[i] >= 20 && !pack.cells.burg[i] && pack.cells.state[i]); return { c, p: pack.cells.p[c] }; });
 const nb = await A(([p]) => FMG_AGENT.apply("addBurg", { x: p[0], y: p[1], name: "Testburg" }), [free.p]);
-check("addBurg ok", nb.ok && nb.details.name === "Testburg", JSON.stringify(nb.details));
+check("addBurg ok", nb.ok && nb.details.name === "Testburg" && typeof nb.details.populationRaw === "number" && nb.details.population >= nb.details.populationRaw, JSON.stringify(nb.details));
 const burgId = nb.details.burg;
 const free2 = await A(([c]) => { const n = pack.cells.i.find(i => i !== c && pack.cells.h[i] >= 20 && !pack.cells.burg[i] && pack.cells.state[i] === pack.cells.state[c]); return { c: n, p: pack.cells.p[n] }; }, [free.c]);
 const mv = await A(([id, p]) => FMG_AGENT.apply("moveBurg", { burg: id, x: p[0], y: p[1] }), [burgId, free2.p]);
@@ -130,7 +130,7 @@ check("unknown selection shape is rejected with the shape list", badShape.includ
 // ---- annotations (graticule, ids) and screenshot sanity
 const ann = await A(() => FMG_AGENT.annotate({ grid: true, stateIds: true }));
 check("graticule drawn", ann.gridStep > 0, `step=${ann.gridStep}`);
-await page.screenshot({ path: "/tmp/bridge-annotated.png" });
+await page.screenshot({ path: join(work, "bridge-annotated.png") });
 await A(() => FMG_AGENT.clearAnnotations());
 check("annotations cleared", await A(() => document.getElementById("fmgAgentOverlay-aux").childElementCount === 0));
 
@@ -160,7 +160,7 @@ const layersBefore = await A(() => FMG_AGENT.layers().active);
 const onlyState = await A(() => FMG_AGENT.setLayers({ only: ["states", "borders"] }));
 check("layers only: exactly the listed layers are on", onlyState.active.length === 2 && onlyState.active.includes("states") && onlyState.active.includes("borders"), onlyState.active.join(","));
 await A(([ids]) => FMG_AGENT.setLayers({ only: ids }), [layersBefore]); // leave the view as it was for the next tests
-await page.screenshot({ path: "/tmp/bridge-final.png" });
+await page.screenshot({ path: join(work, "bridge-final.png") });
 
 
 // ---- layers
@@ -602,6 +602,10 @@ await restoreFeatures();
   check("createCulture: listed", (await A(() => FMG_AGENT.list("cultures", undefined, 2000))).rows.some(r => r.id === cid && r.name === "Testfolk"));
   const dupCulture = await A(async ([p]) => { try { await FMG_AGENT.apply("createCulture", { x: p[0], y: p[1] }); return "no error"; } catch (e) { return e.message; } }, [cSpot.p]);
   check("createCulture: an existing culture centre is refused", dupCulture.includes("already a culture centre"), dupCulture.slice(0, 60));
+  const badColorSpot = await A(() => { const taken = new Set(pack.cultures.filter(c => c.i && !c.removed && c.center !== undefined).map(c => c.center)); const c = pack.cells.i.find(i => pack.cells.h[i] >= 20 && !taken.has(i)); return pack.cells.p[c]; });
+  const culturesBeforeBad = await A(() => pack.cultures.length);
+  const badCultureColor = await A(async ([p]) => { try { await FMG_AGENT.apply("createCulture", { x: p[0], y: p[1], color: "not-hex" }); return "no error"; } catch (e) { return `${e.message}:${FMG_AGENT.lastFailureLeftMapDirty()}`; } }, [badColorSpot]);
+  check("createCulture: invalid color fails cleanly before mutating pack.cultures", badCultureColor.includes("hex") && badCultureColor.endsWith(":false") && (await A(() => pack.cultures.length)) === culturesBeforeBad, badCultureColor);
 
   const rSpot = await A(() => { const taken = new Set(pack.religions.filter(r => r.i && !r.removed && r.center !== undefined).map(r => r.center)); const c = pack.cells.i.find(i => pack.cells.h[i] >= 20 && !taken.has(i)); return { cell: c, p: pack.cells.p[c] }; });
   const cr = await A(([p]) => FMG_AGENT.apply("createReligion", { x: p[0], y: p[1], name: "Testfaith" }), [rSpot.p]);
@@ -611,6 +615,10 @@ await restoreFeatures();
   check("createReligion: centre cell converted, counters fresh", rStats.centre === rid && rStats.cells >= 1 && rStats.area > 0 && typeof rStats.form === "string", JSON.stringify(rStats));
   const dupReligion = await A(async ([p]) => { try { await FMG_AGENT.apply("createReligion", { x: p[0], y: p[1] }); return "no error"; } catch (e) { return e.message; } }, [rSpot.p]);
   check("createReligion: an existing religion centre is refused", dupReligion.includes("already a religion centre"), dupReligion.slice(0, 60));
+  const badRelSpot = await A(() => { const taken = new Set(pack.religions.filter(r => r.i && !r.removed && r.center !== undefined).map(r => r.center)); const c = pack.cells.i.find(i => pack.cells.h[i] >= 20 && !taken.has(i)); return pack.cells.p[c]; });
+  const religionsBeforeBad = await A(() => pack.religions.length);
+  const badRelColor = await A(async ([p]) => { try { await FMG_AGENT.apply("createReligion", { x: p[0], y: p[1], color: "not-hex" }); return "no error"; } catch (e) { return `${e.message}:${FMG_AGENT.lastFailureLeftMapDirty()}`; } }, [badRelSpot]);
+  check("createReligion: invalid color fails cleanly before mutating pack.religions", badRelColor.includes("hex") && badRelColor.endsWith(":false") && (await A(() => pack.religions.length)) === religionsBeforeBad, badRelColor);
   await A(t => FMG_AGENT.importMap(t), featureBase);
 }
 
@@ -738,7 +746,8 @@ await restoreFeatures();
   check("annotate: a bad colour is refused", String((await run({ action: "add", kind: "marker", x: 5, y: 5, color: "notacolour" })).error).includes("not a colour"));
   check("annotate: add text without text is refused", String((await run({ action: "add", kind: "text", x: 5, y: 5 })).error).includes("`text` is required"));
   check("annotate: a line needs its path", String((await run({ action: "add", kind: "line" })).error).includes("`path` is required"));
-  check("annotate: list gives every id", (await run({ action: "list" })).details.annotations.length === 4);
+  const listed = (await run({ action: "list" })).details.annotations;
+  check("annotate: list gives every id with x and y for point annotations", listed.length === 4 && listed[0].x === 200 && listed[0].y === 150 && listed[1].x === 300 && listed[1].y === 200, JSON.stringify(listed.slice(0, 2)));
 
   // the overlay is saved with the map and comes back, drawn, after a reload
   const saved = await A(() => FMG_AGENT.exportMap());
@@ -807,6 +816,15 @@ await restoreFeatures();
   });
   check("downsample: equal dimensions reuse the source canvas", sampled.noOp);
   check("downsample: fractional Lanczos3 keeps clean transparent edges", sampled.fractional && sampled.edge[0] > sampled.edge[2] && sampled.edge[3] > 0 && sampled.empty[3] === 0, JSON.stringify(sampled));
+  const jpegRoundtrip = await A(async () => {
+    const c = document.createElement("canvas"); c.width = 40; c.height = 20;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#2266aa"; ctx.fillRect(0, 0, 40, 20);
+    const jpegBase64 = c.toDataURL("image/jpeg", 0.9).split(",")[1];
+    const shrunk = await FMG_AGENT.downsampleImage({ base64: jpegBase64, mimeType: "image/jpeg", width: 20, height: 10, filter: "fast" });
+    return { width: shrunk.width, height: shrunk.height, startsJpeg: shrunk.base64.startsWith("/9j/") };
+  });
+  check("downsample: auto-detects JPEG input base64", jpegRoundtrip.width === 20 && jpegRoundtrip.height === 10 && jpegRoundtrip.startsJpeg, JSON.stringify(jpegRoundtrip));
 }
 
 // ---- 3D views (D-019): relief and globe open, are read as pictures, and leave the person's settings alone
@@ -872,7 +890,7 @@ await restoreFeatures();
 
   await A(() => FMG_AGENT.open3d({ mode: "globe", textureResolution: 1024 }));
   const dipt = await A(() => FMG_AGENT.captureDiptych("png", 90, 80));
-  check("3d globe diptych: composites double-width image (S-022)", dipt.width === 2560 && dipt.height === 720);
+  check("3d globe diptych: composites double-width image (S-022)", dipt.width === 2560 && dipt.height === 720 && dipt.finished === true);
   const bufDipt = Buffer.from(dipt.data, "base64");
   check("3d globe diptych: valid PNG output", bufDipt.subarray(1, 4).toString() === "PNG" && bufDipt.length > 5000);
   const diptJpeg = await A(() => FMG_AGENT.captureDiptych("jpeg", 80, 80));
@@ -1196,6 +1214,18 @@ await restoreFeatures();
   const clicked = await A(() => window.__smokeClicked);
   check("map_ui text: the same control as before is still the one clicked", clicked.join("|") === "Zzriver width|Zztwin|Zzunique control", clicked.join("|"));
   await A(() => document.getElementById("smokeUiFixture")?.remove());
+}
+
+// ---- importMap fast failure on corrupt .map (no 60 s timeout, no lingering error dialog)
+{
+  const t0 = Date.now();
+  const res = await A(async () => {
+    try { await FMG_AGENT.importMap("this is not a valid map file"); return "no error"; }
+    catch (e) { return e.message; }
+  });
+  const elapsed = Date.now() - t0;
+  const openAfter = await A(() => FMG_AGENT.uiList({ scope: "dialogs" }).dialogs.length);
+  check("importMap: corrupt file fails fast and closes Azgaar's error dialog", res.includes("Loading the map failed") && elapsed < 5000 && openAfter === 0, `${elapsed} ms, openDialogs=${openAfter}, msg=${res.slice(0, 70)}`);
 }
 
 check("no JavaScript errors in the page", errors.length === 0, errors.slice(0, 3).join(" | "));

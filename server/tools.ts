@@ -7,7 +7,7 @@ import type { Config } from "./config.ts";
 import type { Autosave } from "./autosave.ts";
 import type { History } from "./history.ts";
 import type { Exclusive } from "./queue.ts";
-import { captureInset, insetSchema } from "./inset.ts";
+import { captureInset, fitInlineImage, insetSchema } from "./inset.ts";
 import { readMapFile } from "./files.ts";
 import { registerExtraTools } from "./tools-extra.ts";
 
@@ -19,8 +19,6 @@ export interface ToolResult {
 }
 
 const text = (value: unknown): Content => ({ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) });
-
-const INSET_SHRINK_STEPS = 4; // const-ok: how many times an over-budget inset picture is halved before giving up
 
 export const SERVER_INSTRUCTIONS = `You edit a fantasy map shown live in a browser window (Azgaar's Fantasy Map Generator, offline). The person watches the window and may also edit by hand: look before you act.
 Workflow: map_summary (states, ids) -> map_view with grid/state_ids (you see the map; add region {x0,y0,x1,y1} to zoom on an area; if you cannot see images, pass text_map:true to get the map drawn in characters) -> map_select (red preview appears live) -> map_view to check the preview -> map_apply -> map_view to verify.
@@ -118,15 +116,9 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
         let image: Content = { type: "image", data: pic.data, mimeType: pic.mimeType };
         const budget = max_image_bytes ?? cfg.view.maxImageBytes;
         if (pic.bytes.length > budget) {
-          // A JPEG of the same size can still be too heavy: halve the picture until it fits (or the steps run out).
-          let [width, height] = [size.width, size.height];
-          let small = pic.data;
-          for (let step = 0; step < INSET_SHRINK_STEPS; step += 1) {
-            small = (await session.call<{ base64: string }>("downsampleImage", { base64: pic.data, width, height, mimeType: "image/jpeg", filter: "fast", quality: cfg.view.jpegQuality / 100 })).base64;
-            if (Buffer.byteLength(small, "base64") <= budget) break;
-            [width, height] = [Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2))];
-          }
-          image = { type: "image", data: small, mimeType: "image/jpeg" };
+          image = await fitInlineImage(session, pic.data, pic.width, pic.height, budget, cfg.view.jpegQuality, {
+            inputMimeType: pic.mimeType as "image/png" | "image/jpeg"
+          });
         }
         return { content: [image, text({ inset: { bounds: pic.bounds, cartouche: pic.cartouche, regionRatio: pic.regionRatio }, camera: await session.call("camera") })] };
       }
@@ -408,6 +400,7 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
       }
       if (path !== undefined) {
         if (action !== "load") throw new Error(`map_file ${action}: "path" only works with load (save writes to maps/<name>.map)`);
+        if (name !== undefined) throw new Error('map_file load: give "name" OR "path", not both');
         if (!isAbsolute(path) || !/\.map$/i.test(path)) throw new Error('map_file load: "path" must be an absolute path to a .map file');
       } else if (!name) throw new Error(`map_file ${action}: "name" is required`);
       const file = path ?? join(cfg.mapsDir, `${safeName(name as string)}.map`);

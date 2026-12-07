@@ -54,8 +54,10 @@ export async function main(argv = process.argv.slice(2)) {
       clouds: opts.clouds, textureResolution: opts.resolution
     });
     if (!opened.finished) console.warn("Globe is still rendering: try a lower resolution if the image is incomplete.");
+    const span = Number(opened.globe?.mapLongitudeDegrees ?? 360);
+    const shift = span * cfg.view3d.hemisphereOffset;
     const image = opts.diptych
-      ? await session.call("captureDiptych", "png", 95, 80)
+      ? await session.call("captureDiptych", "png", 95, shift)
       : await session.call("capture3d", "png", 95);
     mkdirSync(cfg.exportsDir, { recursive: true });
     const path = join(cfg.exportsDir, `${opts.name}${opts.diptych ? "-diptych" : ""}.png`);

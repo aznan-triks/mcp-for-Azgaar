@@ -77,31 +77,13 @@ const removeState: Command = {
     const state = liveState(id);
     const name = state.fullName ?? state.name;
     const cellsBefore = pack.cells.i.filter(c => pack.cells.state[c] === id && pack.cells.h[c] >= 20).length;
-    // Same steps as the editor's stateRemove.
+    const burgsFreed = pack.burgs.filter(b => b?.i && !b.removed && b.state === id).length;
+    // Same steps as the editor's stateRemove: emblems, fog, native States.remove (handles burgs, provinces, events, tariffs), redraw.
     unfog(`focusState${id}`);
-    let burgsFreed = 0;
-    for (const burg of pack.burgs) {
-      if (burg.state !== id) continue;
-      burgsFreed += 1;
-      burg.state = 0;
-      if (burg.capital) {
-        burg.capital = 0;
-        Burgs.changeGroup(burg, null);
-      }
-    }
-    for (const c of pack.cells.i) if (pack.cells.state[c] === id) pack.cells.state[c] = 0;
     removeEmblem("state", id);
-    for (const prov of state.provinces ?? []) {
-      pack.provinces[prov] = { i: prov, removed: true } as (typeof pack.provinces)[number];
-      for (const c of pack.cells.i) if (pack.cells.province[c] === prov) pack.cells.province[c] = 0;
-      removeEmblem("province", prov);
-    }
-    for (const other of pack.states) {
-      if (!other.i || other.removed || !other.neighbors) continue;
-      other.neighbors = other.neighbors.filter((n: number) => n !== id);
-    }
+    for (const prov of state.provinces ?? []) removeEmblem("province", prov);
     if (state.label) delete state.label;
-    pack.states[id] = { i: id, removed: true } as State;
+    States.remove(id);
     Layers.draw("burgIcons", "labels", "military", "borders", "provinces", "states");
     refreshStatistics();
     return {

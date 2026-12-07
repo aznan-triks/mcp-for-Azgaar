@@ -2,15 +2,15 @@
 
 Toute la configuration tient dans un seul fichier JSON. Rien n'est lu dans vos dossiers personnels et aucun réglage ne pointe vers internet : la page de carte est servie depuis votre disque.
 
-## The config file
+## Le fichier de configuration
 
-`config/fmg-mcp.json` is the whole configuration; another file can be pointed at with `FMG_CONFIG`. Every value is checked against the schema when the server starts (a wrong type or an out-of-range number stops it with a readable message); a key the server does not know is ignored, never merged in, so a misspelled name silently keeps the default.
+`config/fmg-mcp.json` contient toute la configuration ; un autre fichier peut être indiqué avec `FMG_CONFIG`. Chaque valeur est contrôlée par le schéma au démarrage (un type erroné ou un nombre hors bornes arrête le serveur avec un message lisible) ; une clé inconnue est ignorée, jamais fusionnée, donc une faute de frappe garde silencieusement la valeur par défaut.
 
-| Setting | Default | Meaning |
+| Réglage | Défaut | Rôle |
 |---|---|---|
 | `azgaarDist` | `vendor/azgaar/dist-electron/renderer` | Emplacement d'Azgaar compilé (le dossier servi par le serveur local). Relatif au projet. |
 | `mapsDir` | `maps` | Dossier des fichiers `.map` : sauvegarde automatique, filets de sécurité, enregistrements `map_file`. Ignoré par Git. |
-| `presetsFile` | `layer-presets.json` | Fichier où `map_legend` enregistre ses préréglages de légende personnalisés. |
+| `presetsFile` | `layer-presets.json` | Fichier où `map_layers` enregistre vos préréglages de calques sauvegardés (`save_preset`). |
 | `layerPresets` | `{"topography":["lakes","heightmap","rivers","ice","scaleBar"],"biomes":["lakes","biomes","rivers","ice","scaleBar"],"political":["lakes","rivers","states","provinces","borders","ice","labels","burgIcons","scaleBar"],"lore-clean":["lakes","biomes","rivers","labels","scaleBar"],"topographic":["heightmap","rivers","relief","routes","burgIcons","labels","scaleBar"]}` | Groupes de calques nommés acceptés par `map_layers {preset}` et `map_export {layer_preset}`, en plus des profils natifs d'Azgaar. |
 | `layerPresets.topography` | `["lakes","heightmap","rivers","ice","scaleBar"]` | Lacs, hypsométrie, rivières, glaces, échelle : lire le relief lui-même. |
 | `layerPresets.biomes` | `["lakes","biomes","rivers","ice","scaleBar"]` | Lacs, biomes, rivières, glaces, échelle. |
@@ -64,8 +64,8 @@ Toute la configuration tient dans un seul fichier JSON. Rien n'est lu dans vos d
 | `limits.scaleTolerance` | `0.01` | Écart toléré entre l'échelle de caméra demandée et appliquée avant avertissement. |
 | `limits.imageBytesMin` | `10000` | Plafond d'image minimal qu'un appel peut demander. |
 | `limits.imageBytesMax` | `5000000` | Plafond d'image maximal qu'un appel peut demander. |
-| `limits.mapSizeMin` | `100` | Plus petite valeur `mapSize` épinglable. |
-| `limits.mapSizeMax` | `8000` | Plus grande valeur `mapSize` épinglable. |
+| `limits.mapSizeMin` | `100` | Plus petite `width` ou `height` acceptée par `map_file new`. |
+| `limits.mapSizeMax` | `8000` | Plus grande `width` ou `height` acceptée par `map_file new`. |
 | `limits.exportTimeoutMs` | `60000` | Délai d'attente d'un téléchargement du navigateur (export natif). |
 | `limits.mapFileBytesMax` | `200000000` | Taille maximale (en octets) d'un fichier `.map` que `map_file load` accepte de lire. Un fichier plus gros est refusé avec un message, au lieu de saturer la mémoire. |
 | `azgaarPackage` | `vendor/azgaar/package.json` | Où lire la version d'Azgaar épinglée (sert à masquer ses notes de version au premier lancement). |
@@ -84,11 +84,11 @@ Toute la configuration tient dans un seul fichier JSON. Rien n'est lu dans vos d
 | `view3d.presets.biomes` | `{"layerPreset":"biomes"}` | Idem, avec les couleurs de biomes. |
 | `view3d.presets.biomes.layerPreset` | `biomes` | Groupe de calques rendu dans cette texture (`biomes`). |
 
-## Environment variables
+## Variables d'environnement
 
-Every variable is an override of the same settings, for the cases where editing the file is not wanted (a second client, a container, CI).
+Chaque variable surcharge le réglage correspondant, quand vous ne souhaitez pas modifier le fichier (un second client, un conteneur, la CI).
 
-| Variable | Meaning |
+| Variable | Rôle |
 |---|---|
 | `FMG_AGENT` | Ce n'est pas une variable : c'est l'objet du pont, `window.FMG_AGENT`, que les outils appellent dans la page (cité ici pour documenter le nom). |
 | `FMG_ALLOW_EVAL` | Surcharge `allowEval` (`1` active `map_eval`). |
@@ -105,11 +105,11 @@ Every variable is an override of the same settings, for the cases where editing 
 | `FMG_TEST_HEADED` | Tests uniquement : lancer avec fenêtre visible (écran requis, par ex. `xvfb-run -a`). |
 | `FMG_TEXT_ONLY` | `1` : toute vue répond avec la carte en caractères. |
 
-## Bridge defaults (`bridge`)
+## Réglages par défaut du pont (`bridge`)
 
 Le pont (le code compilé dans Azgaar, `vendor/azgaar/src/agent/config.ts`) a ses propres valeurs par défaut. Chacune se surcharge sans toucher le source, via l'objet `bridge` du fichier de configuration. Ce sont des réglages internes (limites, couleurs, délais) : le tableau donne la valeur courante.
 
-| Setting | Value |
+| Réglage | Valeur |
 |---|---|
 | `gridDivisions` | 8 |
 | `maxCellLabels` | 500 |
@@ -176,8 +176,8 @@ Le pont (le code compilé dans Azgaar, `vendor/azgaar/src/agent/config.ts`) a se
 | `diptychSubtextColor` | "#94a3b8" |
 | `diptychAtmosphereColor` | "rgba(80, 160, 255, 0.45)" |
 | `diptychAtmosphereMidColor` | "rgba(60, 130, 240, 0.15)" |
-| `diptychAtmosphereEndColor` | ? |
+| `diptychAtmosphereEndColor` | "rgba(0, 0, 0, 0)" |
 
-## Two clients at once?
+## Deux clients en même temps ?
 
-One server owns one browser profile and one port. Running a second AI client at the same time collides on both (`8765` and the profile lock): give the second one its own `FMG_PORT` and `FMG_PROFILE_DIR`, or close the first client.
+Un serveur possède un profil navigateur et un port. Lancer un second client IA en même temps entre en conflit sur les deux (`8765` et le verrou de profil) : donnez au second son propre `FMG_PORT` et son propre `FMG_PROFILE_DIR`, ou fermez le premier client.

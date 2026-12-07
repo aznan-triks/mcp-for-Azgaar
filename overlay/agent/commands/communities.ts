@@ -46,6 +46,7 @@ const createCulture: Command = {
   async run(p: Params): Promise<CommandResult> {
     const [x, y] = [round(p.x as number, 2), round(p.y as number, 2)];
     const center = freeLandCenter(x, y, pack.cultures, "culture");
+    const color = p.color !== undefined ? hexOrThrow(p.color, "createCulture") : undefined;
     // Same steps as the "add culture" tool of the cultures editor.
     Cultures.add(x, y);
     const culture = pack.cultures.at(-1) as {
@@ -60,7 +61,7 @@ const createCulture: Command = {
       culture.name = p.name as string;
       culture.code = abbreviate(culture.name, pack.cultures.map(c => c.code) as string[]);
     }
-    if (p.color !== undefined) culture.color = hexOrThrow(p.color, "createCulture");
+    if (color !== undefined) culture.color = color;
     const { culturesCollectStatistics } = await import("@/controllers/society/cultures-editor");
     culturesCollectStatistics();
     Layers.draw("cultures");
@@ -90,6 +91,7 @@ const createReligion: Command = {
   async run(p: Params): Promise<CommandResult> {
     const [x, y] = [round(p.x as number, 2), round(p.y as number, 2)];
     const center = freeLandCenter(x, y, pack.religions, "religion");
+    const color = p.color !== undefined ? hexOrThrow(p.color, "createReligion") : undefined;
     // Same steps as the "add religion" tool of the religions editor.
     Religions.add(x, y);
     const religion = pack.religions.at(-1) as {
@@ -106,7 +108,7 @@ const createReligion: Command = {
       religion.name = p.name as string;
       religion.code = abbreviate(religion.name, pack.religions.map(r => r.code) as string[]);
     }
-    if (p.color !== undefined) religion.color = hexOrThrow(p.color, "createReligion");
+    if (color !== undefined) religion.color = color;
     const { religionsCollectStatistics } = await import("@/controllers/society/religions-editor");
     religionsCollectStatistics();
     Layers.draw("religions");

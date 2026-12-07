@@ -38,11 +38,20 @@ const addBurg: Command = {
     Layers.draw("burgIcons", "labels", "routes");
     refreshStatistics();
     const burg = pack.burgs[id];
+    const { scale, urbanization } = options.map.units.population;
+    const population = round((burg.population ?? 0) * scale * urbanization.rate, 0);
     return {
       ok: true,
       message: `Burg ${id} "${burg.name}" created`,
       changed: 1,
-      details: { burg: id, name: burg.name, cell: burg.cell, state: burg.state, population: burg.population }
+      details: {
+        burg: id,
+        name: burg.name,
+        cell: burg.cell,
+        state: burg.state,
+        population,
+        populationRaw: burg.population
+      }
     };
   }
 };
@@ -128,9 +137,14 @@ const editBurg: Command = {
     const changed: Record<string, unknown> = {};
     if (p.population !== undefined) {
       const { scale, urbanization } = options.map.units.population;
-      const before = round((burg.population ?? 0) * scale * urbanization.rate, 0);
-      burg.population = round((p.population as number) / scale / urbanization.rate, 4);
-      changed.population = { before, after: round(burg.population * scale * urbanization.rate, 0) };
+      const factor = scale * urbanization.rate;
+      if (!(factor > 0))
+        throw new AgentError(
+          "editBurg: population scale and urbanization rate must be positive to convert inhabitants"
+        );
+      const before = round((burg.population ?? 0) * factor, 0);
+      burg.population = round((p.population as number) / factor, 4);
+      changed.population = { before, after: round(burg.population * factor, 0) };
     }
     for (const feature of wanted) {
       const on = p[feature] === true;

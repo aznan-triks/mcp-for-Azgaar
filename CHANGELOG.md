@@ -2,6 +2,15 @@
 
 Each entry has two parts: **Plain words** (what it means for you) and **Technical** (what changed and how it is verified).
 
+## 1.6.1 - 2026-12-07
+
+- Reliability and consistency fixes across the bridge, MCP server, scripts and documentation.
+  **Plain words:** Corrupt or invalid `.map` files now fail in milliseconds instead of hanging for a minute. Repeated exports with the same name no longer overwrite each other. Regional inset and 3D diptych previews stay within the image size budget without re-rendering the 3D scene. `createCulture` and `createReligion` validate colours before modifying the map, `removeState` cleans up Azgaar 1.159 events and tariffs, `addBurg` reports population in real inhabitants like every other burg tool, `annotate list` includes `y`, and the terrain `scope` documentation now matches its real `land` default.
+  **Technical:**
+  - Bridge (`overlay/agent/`): fast failure and error-dialog cleanup in `importMap` (also rejects edit mode); validate hex colours before `Cultures.add` / `Religions.add`; delegate `removeState` to native `States.remove`; fix `scope` default description in `terrain.ts` and `docs/COMMANDS.md`; add `y` to `annotate list`; align `addBurg` population output and guard zero population scale in `editBurg`; guard `assignState` capital check; prune detached DOM refs in `ui.ts`; auto-detect PNG/JPEG/WebP in `downsampleImage`; propagate `finished`, release composite canvas and use English labels in `captureDiptych`; drop unused `record` param type.
+  - Server (`server/`): shared `fitInlineImage` helper for `map_view`, `map_export` and `map_3d` previews (eliminates double WebGL render on diptych); `uniqueFile` on all export formats; refuse `name` + `path` together in `map_file load`; reject directories and escape selector ids in `map_ui upload`; cap `pageErrors` at 100.
+  - Scripts & docs: `doctor` uses a cleaned temp profile; `compat` honours `FMG_TEST_CHANNEL`; `render-masterpiece-globe` computes hemisphere shift from map longitude span; fixed `docs/CONFIGURATION.md` and `docs/fr/CONFIGURATION.md`.
+
 ## 1.6.0
 
 **Plain words:** The map engine is now Azgaar 1.159.0 (was 1.154.1), bringing its new dated chronicle, legend boxes, dialogs and 3D renderer. Everything the AI could do before still works the same way, with two visible differences: the chronicle now lists Azgaar's events (wars, alliances, battles and the events you add), and contour lines are spaced by one of Azgaar's own steps (10, 20, 50, 100, 200, 500, 1000 or 2000 in the map's height unit) instead of a number from 2 to 20. After updating, run `npm run setup` (or double-click `install.bat`) once.

@@ -15,6 +15,7 @@ type AgentWindow = { FMG_AGENT: Record<string, (...args: unknown[]) => unknown> 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]); // const-ok: loopback host names are protocol constants
 
 const BLOCKED_REQUESTS_KEPT = 200; // const-ok: how many refused outside addresses map_status remembers
+const PAGE_ERRORS_KEPT = 100; // const-ok: how many page errors the session keeps in memory
 
 const PROFILE_LOCK_FILES = ["SingletonLock", "SingletonCookie", "SingletonSocket"]; // const-ok: file names fixed by Chromium
 
@@ -165,7 +166,10 @@ export class MapSession {
       this.context = null;
     });
     const page = this.context.pages()[0] ?? (await this.context.newPage());
-    page.on("pageerror", e => this.pageErrors.push(e.message));
+    page.on("pageerror", e => {
+      this.pageErrors.push(e.message);
+      if (this.pageErrors.length > PAGE_ERRORS_KEPT) this.pageErrors.splice(0, this.pageErrors.length - PAGE_ERRORS_KEPT);
+    });
     page.on("dialog", d => void d.dismiss());
     this.page = page;
     await this.load(page, {});

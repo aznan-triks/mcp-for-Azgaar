@@ -63,7 +63,8 @@ function describe(node: SVGGElement): Record<string, unknown> {
     kind: node.dataset.kind,
     text: node.dataset.text || undefined,
     color: node.dataset.color,
-    x: node.dataset.x ? Number(node.dataset.x) : undefined
+    x: node.dataset.x ? Number(node.dataset.x) : undefined,
+    y: node.dataset.y ? Number(node.dataset.y) : undefined
   };
 }
 

@@ -1,7 +1,7 @@
 // `npm run doctor`: checks everything the server needs and says what to fix. Opens a hidden browser to prove it works.
 //   --headed   show the browser window during the check
-import { accessSync, constants, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isSupportedNode, parseNode, PREFERRED_NODE_MAJOR, unsupportedNodeMessage } from "./node-version.mjs";
@@ -94,7 +94,8 @@ export async function doctor({ headed = false } = {}) {
   }
 
   cfg.browser.headless = !headed;
-  cfg.profileDir = join(cfg.profileDir, "..", ".browser-profile-doctor");
+  const tempProfile = mkdtempSync(join(tmpdir(), "fmg-doctor-profile-"));
+  cfg.profileDir = tempProfile;
   const session = new MapSession(cfg, web.url);
   const started = Date.now();
   try {
@@ -110,6 +111,7 @@ export async function doctor({ headed = false } = {}) {
   } finally {
     await session.close();
     await web.close();
+    rmSync(tempProfile, { recursive: true, force: true });
   }
 
   const desktop = desktopConfigPath();
