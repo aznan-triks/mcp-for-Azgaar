@@ -1228,6 +1228,103 @@ await restoreFeatures();
   check("importMap: corrupt file fails fast and closes Azgaar's error dialog", res.includes("Loading the map failed") && elapsed < 5000 && openAfter === 0, `${elapsed} ms, openDialogs=${openAfter}, msg=${res.slice(0, 70)}`);
 }
 
+// ---- live activity banner: outside #map, ignored by map_ui, hideable for captures
+{
+  const working = await A(() => FMG_AGENT.setActivity({ status: "working", label: "Editing map", detail: "assignState" }));
+  const dom = await A(() => {
+    const el = document.getElementById("fmgAgentActivity");
+    return {
+      present: Boolean(el),
+      inMap: Boolean(document.getElementById("map")?.contains(el)),
+      text: el?.textContent ?? "",
+      status: el?.getAttribute("data-status"),
+      pointerEvents: el ? getComputedStyle(el).pointerEvents : ""
+    };
+  });
+  check("activity banner: shown outside #map with pointer-events none", working.visible && dom.present && !dom.inMap && dom.status === "working" && dom.text.includes("Editing map") && dom.text.includes("assignState") && dom.pointerEvents === "none", JSON.stringify(dom));
+  const uiHit = await A(() => FMG_AGENT.uiList({ scope: "page", query: "Editing map", hidden: true }));
+  check("activity banner: invisible to map_ui scans", uiHit.total === 0);
+  await A(() => FMG_AGENT.setActivityHidden(true));
+  const hidden = await A(() => ({ state: FMG_AGENT.getActivity(), display: getComputedStyle(document.getElementById("fmgAgentActivity")).display }));
+  check("activity banner: hidden during captures", !hidden.state.visible && hidden.state.hidden && hidden.display === "none");
+  await A(() => FMG_AGENT.setActivityHidden(false));
+  const shownAgain = await A(() => ({ state: FMG_AGENT.getActivity(), display: getComputedStyle(document.getElementById("fmgAgentActivity")).display }));
+  check("activity banner: restored after captures", shownAgain.state.visible && !shownAgain.state.hidden && shownAgain.display !== "none");
+  const idle = await A(() => FMG_AGENT.setActivity({ status: "idle" }));
+  check("activity banner: idle hides cleanly", !idle.visible && idle.status === "idle");
+}
+
+// ---- setStateForm & regenerateBurgNames (D-033) + richer list/summary metadata
+{
+  const snap = await A(() => FMG_AGENT.exportMap());
+  try {
+    const st = await A(() => FMG_AGENT.list("states", undefined, 50));
+    const cult = await A(() => FMG_AGENT.list("cultures", undefined, 50));
+    const burgs = await A(() => FMG_AGENT.list("burgs", undefined, 50));
+    const s0 = st.rows[0];
+    const c0 = cult.rows[0];
+    const b0 = burgs.rows[0];
+    check("list states exposes shortName/form/formName/culture", Boolean(s0 && "shortName" in s0 && "form" in s0 && "formName" in s0 && typeof s0.culture === "number"), JSON.stringify(s0));
+    check("list cultures exposes type/base/nameBase/cells", Boolean(c0 && typeof c0.base === "number" && "nameBase" in c0 && "type" in c0), JSON.stringify(c0));
+    check("list burgs exposes culture/province/lock", Boolean(b0 && typeof b0.culture === "number" && typeof b0.province === "number" && typeof b0.lock === "boolean"), JSON.stringify(b0));
+
+    const formRes = await A(id => FMG_AGENT.apply("setStateForm", { state: id, form_name: "Triarchy", form: "Republic" }), s0.id);
+    check("setStateForm: updates custom formName, form and fullName", formRes.ok && formRes.details.after.form === "Republic" && formRes.details.after.formName === "Triarchy" && formRes.details.after.fullName.includes("Triarchy"), JSON.stringify(formRes.details));
+    const clearedForm = await A(id => FMG_AGENT.apply("setStateForm", { state: id, form_name: "" }), s0.id);
+    check("setStateForm: empty form_name clears formName", clearedForm.ok && clearedForm.details.after.formName === null, JSON.stringify(clearedForm.details));
+    const badForm = await A(async id => {
+      try { await FMG_AGENT.apply("setStateForm", { state: id, form_name: "Triarchy", full_name: "   " }); return { ok: true }; }
+      catch (e) { return { ok: false, msg: e.message, dirty: FMG_AGENT.lastFailureLeftMapDirty() }; }
+    }, s0.id);
+    check("setStateForm: blank full_name fails cleanly before mutating", !badForm.ok && !badForm.dirty && badForm.msg.includes("blank"), JSON.stringify(badForm));
+
+    const noScope = await A(async () => {
+      try { await FMG_AGENT.apply("regenerateBurgNames", {}); return { ok: true }; }
+      catch (e) { return { ok: false, msg: e.message, dirty: FMG_AGENT.lastFailureLeftMapDirty() }; }
+    });
+    check("regenerateBurgNames: refuses call without state/from_culture/all", !noScope.ok && !noScope.dirty, JSON.stringify(noScope));
+    const targetState = await A(() => pack.states.find(s => s?.i && !s.removed && pack.burgs.filter(b => b?.i && !b.removed && b.state === s.i).length >= 2)?.i ?? 0);
+    const otherCulture = await A(() => pack.cultures.find(c => c?.i && !c.removed)?.i ?? 0);
+    if (targetState) {
+      const lockedId = await A(sid => {
+        const b = pack.burgs.find(x => x?.i && !x.removed && x.state === sid);
+        b.lock = true;
+        return { id: b.i, name: b.name };
+      }, targetState);
+      const regen = await A(([sid, cid]) => FMG_AGENT.apply("regenerateBurgNames", { state: sid, culture: cid }), [targetState, otherCulture]);
+      const lockedAfter = await A(bid => pack.burgs[bid].name, lockedId.id);
+      check("regenerateBurgNames: renames unlocked state burgs and skips locked", regen.ok && regen.changed >= 1 && regen.skipped?.locked === 1 && lockedAfter === lockedId.name, JSON.stringify({ regen, lockedAfter }));
+    }
+
+    // editBurg atomicity: invalid port on inland burg must not partially mutate population
+    const inland = await A(() => {
+      const b = pack.burgs.find(x => x?.i && !x.removed && !x.port && !pack.cells.haven[x.cell] && !pack.cells.r[x.cell]);
+      return b ? { id: b.i, pop: b.population } : null;
+    });
+    if (inland) {
+      const atomic = await A(async ({ id }) => {
+        try { await FMG_AGENT.apply("editBurg", { burg: id, population: 99999, port: true }); return { ok: true }; }
+        catch (e) { return { ok: false, msg: e.message, dirty: FMG_AGENT.lastFailureLeftMapDirty(), popAfter: pack.burgs[id].population }; }
+      }, inland);
+      check("editBurg: rejected port leaves population untouched (no partial mutation)", !atomic.ok && !atomic.dirty && atomic.popAfter === inland.pop, JSON.stringify(atomic));
+    }
+
+    // diplomacy & military pre-mutation validation throws clean AgentError (not dirty)
+    const selfDip = await A(async id => {
+      try { await FMG_AGENT.apply("setDiplomacy", { stateId: id, targetStateId: id, status: "Ally" }); return { ok: true }; }
+      catch (e) { return { ok: false, dirty: FMG_AGENT.lastFailureLeftMapDirty(), msg: e.message }; }
+    }, s0.id);
+    check("setDiplomacy: self-relation fails cleanly without dirty rollback", !selfDip.ok && !selfDip.dirty, JSON.stringify(selfDip));
+    const badReg = await A(async () => {
+      try { await FMG_AGENT.apply("addRegiment", { stateId: 9999, x: 100, y: 100 }); return { ok: true }; }
+      catch (e) { return { ok: false, dirty: FMG_AGENT.lastFailureLeftMapDirty(), msg: e.message }; }
+    });
+    check("addRegiment: missing state fails cleanly without dirty rollback", !badReg.ok && !badReg.dirty, JSON.stringify(badReg));
+  } finally {
+    await A(data => FMG_AGENT.importMap(data), snap);
+  }
+}
+
 check("no JavaScript errors in the page", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close(); server.close();
 console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");

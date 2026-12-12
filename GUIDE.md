@@ -95,7 +95,7 @@ Vous n'avez pas besoin d'apprendre des commandes informatiques : parlez simpleme
 
 ## 3. Les outils disponibles en un coup d'œil
 
-Le serveur met à la disposition de votre IA **18 outils par défaut** (19 si vous activez l'option avancée `map_eval`) :
+Le serveur met à la disposition de votre IA **19 outils par défaut** (20 si vous activez l'option avancée `map_eval`) :
 
 | Outil | Ce qu'il fait pour vous |
 |---|---|
@@ -116,7 +116,8 @@ Le serveur met à la disposition de votre IA **18 outils par défaut** (19 si vo
 | `map_menu` | Liste et lance les commandes du menu d'Azgaar (éditeurs, régénération) avec annulation automatique des échecs ; une nouvelle carte se crée avec `map_file`. |
 | `map_ui` | Retrouve et actionne les commandes de l'interface, lit et modifie des champs, ferme les fenêtres et choisit un fichier à téléverser. |
 | `map_options` | Consulte et règle les paramètres de génération, en refusant les valeurs invalides. |
-| `map_status` | Indique l'état du moteur et de la connexion locale au navigateur. |
+| `map_window` | Bascule en direct entre la fenêtre visible (par défaut) et le mode *headless*, ou active/masque le bandeau d'activité de l'agent. |
+| `map_status` | Indique l'état du moteur, le mode d'affichage (visible / headless) et la connexion locale au navigateur. |
 
 ---
 

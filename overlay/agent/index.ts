@@ -1,6 +1,7 @@
 // Bridge between an external AI controller and the map. Exposes window.FMG_AGENT.
 // Every call returns plain JSON-serialisable data; failures throw AgentError with a message meant for the AI.
 import { mapHistory } from "@/model/map-history";
+import { getActivity, setActivity, setActivityHidden } from "./activity";
 import { describeCommands, runCommand } from "./commands";
 import { type AgentConfig, config, configure } from "./config";
 import { downsampleImage } from "./downsample";
@@ -126,6 +127,9 @@ const FMG_AGENT = {
   lastFailureLeftMapDirty: () => lastFailureLeftMapDirty,
   annotate: (opts: OverlayOptions) => drawAnnotations(opts),
   clearAnnotations,
+  setActivity,
+  setActivityHidden,
+  getActivity,
   open3d,
   view3d,
   capture3d,

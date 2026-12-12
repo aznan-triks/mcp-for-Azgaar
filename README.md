@@ -42,7 +42,7 @@ What you can ask Claude:
 
 - **Automatic window**: The browser window opens automatically the first time Claude needs it. Leave this window open while chatting.
 - **Collaborative editing**: You can watch Claude work in real time and still edit by hand using the map controls at any moment.
-- **Visible or hidden window**: by default the window is visible, so you watch the AI work live. To run it hidden ("headless", no window), set `"headless": true` in `config/fmg-mcp.json` or the environment variable `FMG_HEADLESS=1` in your AI program's settings. Hidden mode is handy for servers and automatic tests; the AI still sees the map through screenshots.
+- **Visible or hidden window**: by default the window is visible with a compact live activity pill while the AI works (automatically hidden from screenshots and exports). Ask the AI to switch between visible and hidden ("headless") mode at any time via `map_window` without losing your map, or set `"headless": true` / `"activityBanner": false` in `config/fmg-mcp.json` (`FMG_HEADLESS=1`, `FMG_ACTIVITY_BANNER=0`).
 - **Autosave**: Maps autosave every minute to the `maps` folder (`autosave.map`) and reload automatically at your next launch.
 - **Undo**: Claude can undo any change. If an edit does not suit you, simply say "Undo that" (Claude triggers `map_undo`).
 
@@ -112,7 +112,8 @@ Available tools:
 - `map_layers`: Shows or hides map layers, applies one of Azgaar's layer presets (political, cultural, heightmap, physical...), or shows exactly the layers you name.
 - `map_file`: Saves, loads, lists and generates new maps (with seed, size and generation settings).
 - `map_commands`: Returns available editing actions and parameters.
-- `map_status`: Displays engine status and connection health.
+- `map_window`: Switches between the visible live browser window and silent headless mode at runtime (preserving the live map, layers and camera), or toggles the live activity pill.
+- `map_status`: Displays engine status, window mode and connection health.
 - `map_export`: Exports to files, exactly like Azgaar's Export menu: pictures (SVG, PNG, JPEG, PNG tiles), data (JSON, GeoJSON, CSV) and the `.map` file. The AI can first choose what is drawn ("only the heightmap and cultures"), then export. Files land in the `exports` folder.
 - `map_options`: Reads and sets how the next map is generated (number of states, cultures, religions, heightmap template, climate, units, calendar, map name...), checked by Azgaar's own rules.
 - `map_menu`: Runs Azgaar's own actions: open any editor or overview, regenerate rivers, cities, cultures, religions, states, markers, military, economy..., open charts.

@@ -1,5 +1,5 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { cleanError, type MapSession } from "./browser.ts";
@@ -17,6 +17,7 @@ export interface ToolResult {
   content: Content[];
   isError?: boolean;
 }
+export type ActivitySpec<A> = string | null | ((args: A) => { label: string; detail?: string } | null);
 
 const text = (value: unknown): Content => ({ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) });
 
@@ -24,21 +25,33 @@ export const SERVER_INSTRUCTIONS = `You edit a fantasy map shown live in a brows
 Workflow: map_summary (states, ids) -> map_view with grid/state_ids (you see the map; add region {x0,y0,x1,y1} to zoom on an area; if you cannot see images, pass text_map:true to get the map drawn in characters) -> map_select (red preview appears live) -> map_view to check the preview -> map_apply -> map_view to verify.
 Finding things: when the person names a city or state, use map_list with name (case-insensitive part of the name) to get its id and position. Lists are cut at 50 rows by default; total is the real count. For "what is near / inside / north of ...", add rect, or near (+ within, direction) to map_list instead of reading the whole list.
 Coordinates: "map units" are the map's own coordinates (the graticule labels in map_view). Screenshot pixels are the browser window pixels: convert with map_locate {px,py}. Cells have integer ids; states, provinces, cultures, religions, burgs (cities), rivers, routes and markers too (0 = none/unclaimed).
-Extending a state: map_select shape ring {state, depth} (cells just outside it), optionally intersect with a rect to go one way only (combine_op intersect), then map_apply assignState. Capitals are never taken. Merging states: mergeStates; founding one: createState; provinces: createProvince (needs state-owned land); cultures: createCulture (then give it cells with assignCulture); religions: createReligion. Labels: map_list kind=labels shows them, moveLabel shifts/hides/resets one. Emblems: regenerateEmblem / setEmblemStyle. Legends: map_legend explains the colours of a layer (states, provinces, cultures, religions, biomes, heightmap...). Visual style: map_list kind=styles shows the current preset and every style value; applyStylePreset switches the whole theme, setStyle adjusts one value. Cities and networks: updateBurg (architecture, population), updateRoute / splitRoute / joinRoutes, updateRiver. 3D scenes and globes: map_3d (hemispheres: "diptych" generates a complete dual-hemisphere plate). Annotations: map_apply annotate puts arrows, markers, lines, areas and text permanently on the map.
+Extending a state: map_select shape ring {state, depth} (cells just outside it), optionally intersect with a rect to go one way only (combine_op intersect), then map_apply assignState. Capitals are never taken. Merging states: mergeStates; founding one: createState; government form: setStateForm; provinces: createProvince (needs state-owned land); cultures: createCulture (then give it cells with assignCulture); religions: createReligion. Labels: map_list kind=labels shows them, moveLabel shifts/hides/resets one. Emblems: regenerateEmblem / setEmblemStyle. Legends: map_legend explains the colours of a layer (states, provinces, cultures, religions, biomes, heightmap...). Visual style: map_list kind=styles shows the current preset and every style value; applyStylePreset switches the whole theme, setStyle adjusts one value. Cities and networks: updateBurg (architecture, population), regenerateBurgNames (bulk cultural rename), updateRoute / splitRoute / joinRoutes, updateRiver. 3D scenes and globes: map_3d (hemispheres: "diptych" generates a complete dual-hemisphere plate). Annotations: map_apply annotate puts arrows, markers, lines, areas and text permanently on the map.
 Regional atlas: map_view or map_export with inset {x0,y0,x1,y1,title?,corner?,cover?} renders a non-destructive regional loupe. createSubmap replaces the map, requires confirmDestructiveResample:true and saves maps/pre-submap.map first.
 Every map_apply is undoable with map_undo, and a failed edit restores the map by itself. Undoing automatically saves maps/rescue-before-undo.map first to safeguard hand edits. Open dialogs are closed automatically before mutating. Prefer small, verifiable steps; report what changed using the numbers returned and the warnings.
 Edits to relief, cultures, religions, provinces or rivers are only visible when their layer is on: use map_layers (e.g. show heightmap or relief to check terrain).
 Terrain edits keep coasts and lakes frozen by default (scope land): fast and nothing else changes. Use scope all to create/remove land or lakes; that rebuilds the map, renumbers cells and may shift coastal borders by a cell elsewhere. Open sea is not selectable: shapeCone / shapeRidge can raise an island there.
 Call map_commands once to learn the available edit commands and their exact parameters.
+Use map_window to switch between the visible live browser window (default) and headless mode at any time without restarting, or to toggle the live activity banner.
 Everything else in Azgaar is reachable too: map_export saves pictures and data (svg, png, jpeg, json, geojson, csv, .map; use only_layers/layer_preset to choose what is drawn); map_options and map_file new set how a new map is generated; map_menu runs Azgaar's own actions (open any editor, regenerate rivers/burgs/cultures...); map_ui then operates the open dialogs and any button or field of the interface.`;
 
 export function registerTools(server: McpServer, cfg: Config, session: MapSession, history: History, exclusive: Exclusive, saver: Autosave): void {
   // One request at a time (shared with the background autosave): the page and the history are shared state.
   const guarded =
-    <A>(fn: (args: A) => Promise<ToolResult>) =>
+    <A>(fn: (args: A) => Promise<ToolResult>, activity: ActivitySpec<A> = null) =>
     async (args: A): Promise<ToolResult> => {
+      const note = typeof activity === "function" ? activity(args) : typeof activity === "string" ? { label: activity } : null;
       try {
-        return await exclusive.run(() => fn(args));
+        return await exclusive.run(async () => {
+          if (note) await session.setActivity("working", note.label, note.detail);
+          try {
+            const result = await fn(args);
+            if (note) await session.setActivity("done", note.label, note.detail);
+            return result;
+          } catch (err) {
+            if (note) await session.setActivity("error", note.label, cleanError(err));
+            throw err;
+          }
+        });
       } catch (err) {
         return { isError: true, content: [text(cleanError(err))] };
       }
@@ -145,25 +158,63 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
         ? `Camera is zoomed in (scale ${camera.scale}): only part of the map is visible in this shot. Pass whole_map: true or call map_camera with scale: 1 to see the entire map.`
         : undefined;
       return { content: [image, text({ camera, ...(coverageNote ? { coverageNote } : {}), annotations: notes, legend: info.states.map(s => ({ id: s.id, name: s.name, color: s.color })) })] };
-    })
+    }, ({ inset, region, whole_map }) => (inset ? { label: "Rendering regional inset", detail: inset.title } : region ? { label: "Viewing region" } : whole_map ? { label: "Viewing whole map" } : { label: "Viewing map" }))
   );
 
   server.registerTool(
     "map_status",
     {
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, title: "Diagnostics", description: "Health check: local address, page errors, and any outside-network request that was blocked (the map must run 100 % offline). Does not open the browser: browserOpen tells whether it is open (any map tool opens it).", inputSchema: {} },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, title: "Diagnostics", description: "Health check: local address, window visibility mode (headless and live activity banner), page errors, and any outside-network request that was blocked (the map must run 100 % offline). Does not open the browser: browserOpen tells whether it is open (any map tool opens it).", inputSchema: {} },
     guarded(async () => {
+      const mode = { headless: session.isHeadless(), activityBanner: session.isActivityBannerEnabled(), windowSize: session.viewportSize() };
       if (!session.isOpen())
-        return { content: [text({ browserOpen: false, localUrl: session.baseUrl, startupWarnings: session.startupWarnings, history: history.state(), note: "The browser opens at the first map tool (map_summary, map_view...)." })] };
-      return { content: [text({ browserOpen: true, localUrl: session.baseUrl, bridgeVersion: await session.call("apiVersion"), blockedOutsideRequests: [...session.blockedRequests], pageErrors: session.pageErrors.slice(-10), startupWarnings: session.startupWarnings, history: history.state() })] };
+        return { content: [text({ browserOpen: false, ...mode, localUrl: session.baseUrl, startupWarnings: session.startupWarnings, history: history.state(), note: "The browser opens at the first map tool (map_summary, map_view...)." })] };
+      return { content: [text({ browserOpen: true, ...mode, localUrl: session.baseUrl, bridgeVersion: await session.call("apiVersion"), blockedOutsideRequests: [...session.blockedRequests], pageErrors: session.pageErrors.slice(-10), startupWarnings: session.startupWarnings, history: history.state() })] };
     })
+  );
+
+  server.registerTool(
+    "map_window",
+    {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      title: "Show / hide live browser window",
+      description:
+        "Switch between the visible live browser window (headless: false, default) and silent background mode (headless: true) at runtime without restarting the MCP server, or toggle the live activity banner shown while the agent works. Call with no arguments to inspect the current mode without opening the browser. When the browser is already open, changing headless restarts it seamlessly and preserves the current map, layers and camera (autosaved first). Pass open: true to launch the window immediately if it is not open yet. The activity banner is always hidden from screenshots and exports.",
+      inputSchema: {
+        headless: z.boolean().optional().describe("false = visible live browser window (default); true = hidden headless mode"),
+        activity_banner: z.boolean().optional().describe("true = show the compact live activity banner in the window (default); false = hide it"),
+        open: z.boolean().optional().describe("true = open the browser immediately if it is not open yet")
+      }
+    },
+    guarded(
+      async ({ headless, activity_banner, open }) => {
+        if (activity_banner !== undefined) await session.setActivityBanner(activity_banner);
+        let state = { headless: session.isHeadless(), browserOpen: session.isOpen(), restarted: false, preservedMap: false };
+        if (headless !== undefined) {
+          if (session.isOpen() && headless !== session.isHeadless()) await autosave();
+          state = await session.setHeadless(headless, { open });
+        } else if (open && !session.isOpen()) {
+          await session.ensure();
+          state = { headless: session.isHeadless(), browserOpen: session.isOpen(), restarted: false, preservedMap: false };
+        }
+        return { content: [text({ ...state, activityBanner: session.isActivityBannerEnabled(), windowSize: session.viewportSize() })] };
+      },
+      ({ headless, activity_banner, open }) => {
+        if (headless === undefined && activity_banner === undefined && !open) return null;
+        if (headless === false) return { label: "Live window visible" };
+        if (headless === true) return { label: "Headless mode" };
+        if (activity_banner === true) return { label: "Activity banner on" };
+        if (activity_banner === false) return null;
+        return { label: "Opening map window" };
+      }
+    )
   );
 
   server.registerTool(
     "map_summary",
     {
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, title: "Map overview", description: "Seed, size, counts, and every state (id, name, cells, area, burgs, capital, pole position, neighbours) with fresh figures.", inputSchema: {} },
-    guarded(async () => ({ content: [text(await session.call("summary"))] }))
+    guarded(async () => ({ content: [text(await session.call("summary"))] }), "Reading map overview")
   );
 
   server.registerTool(
@@ -174,7 +225,7 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
       description: "Full facts about one cell: state, province, culture, religion, biome, height, burg, neighbours. Give screenshot pixel (px,py), map point (x,y), or a cell id.",
       inputSchema: { px: z.number().optional(), py: z.number().optional(), x: z.number().optional(), y: z.number().optional(), cell: z.number().int().optional() }
     },
-    guarded(async args => ({ content: [text(await session.call("locate", args))] }))
+    guarded(async args => ({ content: [text(await session.call("locate", args))] }), "Inspecting map point")
   );
 
   server.registerTool(
@@ -183,7 +234,7 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       title: "List entities",
       description:
-        "List entities: states, provinces, cultures, religions, burgs (cities, with their architecture and population in inhabitants), markers, markerTypes (the types addMarker accepts), routes, rivers, styles (the current visual preset and every style value setStyle can change), zones (zone id, type, fill, cell count), notes (entity key, type and sanitized HTML), military (composite id, regimentId, stateId, units), diplomacy (relations by state and chronicle), labels (what stands where on the map, with the shift moveLabel applied). `name` keeps only entries whose name contains that text (case-insensitive): the way to find a city or state by name. Provinces, burgs, zones, military and diplomacy can be filtered by state. Spatial filters: `rect` {x0, y0, x1, y1} restricts to a box; `near` {burg: id} or {river: id} or {x, y} sorts by distance; `within` limits distance; `direction` (N, NE, E, SE, S, SW, W, NW) keeps only entities on that compass side. Long lists are cut at `limit` (default 50); `total` is the real count.",
+        "List entities: states (with form, formName, culture, cells, burgs), provinces, cultures (with type, nameBase, cells), religions, burgs (cities, with culture, province, architecture, lock and population in inhabitants), markers, markerTypes (the types addMarker accepts), routes, rivers, styles (the current visual preset and every style value setStyle can change), zones (zone id, type, fill, cell count), notes (entity key, type and sanitized HTML), military (composite id, regimentId, stateId, units), diplomacy (relations by state and chronicle), labels (what stands where on the map, with the shift moveLabel applied). `name` keeps only entries whose name contains that text (case-insensitive): the way to find a city or state by name. Provinces, burgs, zones, military and diplomacy can be filtered by state. Spatial filters: `rect` {x0, y0, x1, y1} restricts to a box; `near` {burg: id} or {river: id} or {x, y} sorts by distance; `within` limits distance; `direction` (N, NE, E, SE, S, SW, W, NW) keeps only entities on that compass side. Long lists are cut at `limit` (default 50); `total` is the real count.",
       inputSchema: {
         kind: z.string(),
         name: z.string().optional(),
@@ -200,7 +251,7 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
       const wanted = Object.values(spatial).some(v => v !== undefined);
       const filter = wanted ? Object.fromEntries(Object.entries(spatial).filter(([, v]) => v !== undefined)) : undefined;
       return { content: [text(await session.call("list", kind, state, limit, name, filter))] };
-    })
+    }, ({ kind, name }) => ({ label: `Listing ${kind}`, detail: name }))
   );
 
   server.registerTool(
@@ -219,14 +270,14 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
         combine_with: z.string().optional()
       }
     },
-    guarded(async ({ shape, args, ...options }) => ({ content: [text(await session.call("select", shape, args, options))] }))
+    guarded(async ({ shape, args, ...options }) => ({ content: [text(await session.call("select", shape, args, options))] }), ({ shape }) => ({ label: "Selecting cells", detail: shape }))
   );
 
   server.registerTool(
     "map_commands",
     {
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, title: "List edit commands", description: "The edit commands map_apply accepts, with parameters, plus the selection shapes and options. Call once before editing.", inputSchema: {} },
-    guarded(async () => ({ content: [text(await session.call("describe"))] }))
+    guarded(async () => ({ content: [text(await session.call("describe"))] }), "Reading edit commands")
   );
 
   const runEdit = async (cmd: string, p: Record<string, unknown>, view?: boolean): Promise<ToolResult> => {
@@ -268,7 +319,7 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
         "Run an edit command (see map_commands) on a selection or entity. The previous state is saved first (map_undo reverts it) and the new state is autosaved. Returns exact before/after figures, skipped cells (water, capitals...) and warnings. Set view=true to also get a screenshot.",
       inputSchema: { command: z.string(), params: z.record(z.string(), z.unknown()), view: z.boolean().optional() }
     },
-    guarded(async ({ command, params, view }) => runEdit(command, params, view))
+    guarded(async ({ command, params, view }) => runEdit(command, params, view), ({ command }) => ({ label: "Editing map", detail: command }))
   );
 
   server.registerTool(
@@ -295,7 +346,7 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
     guarded(async ({ view, ...params }) => {
       const given = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
       return runEdit("legend", given, view);
-    })
+    }, ({ action, layer }) => ({ label: `Legend · ${action}`, detail: layer }))
   );
 
   server.registerTool(
@@ -315,7 +366,7 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
         details.rescueSnapshot = "maps/rescue-before-undo.map (reload with map_file load name=rescue-before-undo)";
       }
       return { content: [text(details)] };
-    })
+    }, ({ action }) => (action === "list" ? null : { label: action === "undo" ? "Undoing edit" : "Redoing edit" }))
   );
 
   server.registerTool(
@@ -351,7 +402,7 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
         return { content: [text({ ...current, presets: [...new Set([...Object.keys(presets), ...current.presets])] })] };
       }
       return { content: [text(await session.call("setLayers", { show, hide, only }))] };
-    })
+    }, ({ preset, save_preset, show, hide, only }) => (preset ? { label: "Layer preset", detail: preset } : save_preset ? { label: "Saving layer preset", detail: save_preset } : show?.length || hide?.length || only ? { label: "Updating layers" } : { label: "Checking layers" }))
   );
 
   server.registerTool(
@@ -367,7 +418,7 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
       // The map clamps the zoom silently: tell the AI when the scale it asked for is not the one it got.
       const warning = scale !== undefined && Math.abs(camera.scale - scale) > cfg.limits.scaleTolerance ? `Requested scale ${scale} but the map applied ${camera.scale}: the real limits depend on the map size relative to the window.` : undefined;
       return { content: [text(warning ? { ...camera, warning } : camera)] };
-    })
+    }, ({ scale }) => ({ label: "Moving camera", detail: scale !== undefined ? `zoom ${scale}×` : undefined }))
   );
 
   server.registerTool(
@@ -414,12 +465,13 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
       try {
         await session.call("importMap", content);
       } catch (err) {
-        await history.rollback();
+        if (await history.lastSnapshotMatchesCurrent().catch(() => false)) history.dropLast();
+        else await history.rollback();
         throw err;
       }
       await autosave();
       return { content: [text({ loaded: file, summary: await session.call("summary") })] };
-    })
+    }, ({ action, name, path }) => (action === "list" ? null : { label: action === "new" ? "Generating new map" : action === "load" ? "Loading map" : "Saving map", detail: name ?? (path ? basename(path) : undefined) }))
   );
 
   if (cfg.allowEval) {
@@ -443,7 +495,7 @@ export function registerTools(server: McpServer, cfg: Config, session: MapSessio
           await history.rollback(); // arbitrary code may have changed anything before failing
           throw err;
         }
-      })
+      }, "Running script")
     );
   }
 

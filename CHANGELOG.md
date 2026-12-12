@@ -2,6 +2,16 @@
 
 Each entry has two parts: **Plain words** (what it means for you) and **Technical** (what changed and how it is verified).
 
+## 1.7.0 - 2026-12-12
+
+- Live visible browser window with activity banner, `map_window`, new state/city QoL commands, and reliability fixes.
+  **Plain words:** By default, you now watch the AI edit your map live in a visible browser window with a compact activity pill at the top (automatically hidden from screenshots and exports), and you can switch between visible and hidden modes at any time with `map_window` without losing your map. Two new editing commands let the AI change a state's government title (`setStateForm`, such as Kingdom, Republic or Triarchy) and regenerate city names in bulk by state or culture (`regenerateBurgNames`). Large `.map` files load reliably without false timeouts, heavy PNG/JPEG exports now return an accurate preview of the exported picture itself, rejected city edits never leave partial changes behind, and `npm run doctor` detects out-of-date Azgaar builds before tools fail. After updating, run `npm run setup -- --force` (or double-click `install.bat`) once.
+  **Technical:**
+  - Live window & QoL (`config/fmg-mcp.json`, `overlay/agent/activity.ts`, `server/browser.ts`, `server/tools.ts`): default `browser.headless: false` and `browser.activityBanner: true` (`FMG_ACTIVITY_BANNER` override); compact live activity pill outside `#map` (`data-fmg-agent-ui`, ignored by `map_ui`, hidden via `withActivityHidden`); new `map_window` tool (19 default tools + optional `map_eval`) with `relaunchPreservingState` and `windowSize` reported in `map_window` and `map_status`.
+  - New edit commands & richer listings (`overlay/agent/`): native `setStateForm` (`States.setForm`/`States.setFullName`) and `regenerateBurgNames` (`Names.getCulture`, respecting `lock` by default and updating custom burg label text); `map_summary` and `map_list` (`states`, `cultures`, `burgs`) now include `shortName`, `form`, `formName`, `culture`, `base`/`nameBase`, `province`, `cells`, `burgs` and `lock`.
+  - Reliability fixes: `importMap` (`overlay/agent/io.ts`) listens on Azgaar's `map:generated` event plus `mapHistory.at(-1)` reference change (fixing deadlock at `MAP_HISTORY_LIMIT = 100`) and scales timeout with `importTimeoutMs + ceil(MB) * importTimeoutPerMbMs`; `server/browser.ts` & `scripts/doctor.mjs` replace cryptic missing-method errors with clear rebuild instructions and verify `REQUIRED_BRIDGE_METHODS`; `server/tools-extra.ts` generates over-budget `map_export` previews from the exported bitmap via `fitInlineImage`; `editBurg` validates all fields before mutating; `setDiplomacy`/`addRegiment`/`map_file load` avoid unnecessary rollbacks; `#fmgAgentOverlay` tagged `data-fmg-agent-ui`.
+  - Dependencies updated (`playwright-core` `^1.65.2`, `@types/node` `^26.6.11`); documentation regenerated (`docs/TOOLS.md`, `docs/COMMANDS.md`, `docs/CONFIGURATION.md`, `docs/fr/CONFIGURATION.md`).
+
 ## 1.6.1 - 2026-12-07
 
 - Reliability and consistency fixes across the bridge, MCP server, scripts and documentation.

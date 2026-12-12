@@ -42,7 +42,7 @@ Exemples de demandes possibles à Claude :
 
 - **Fenêtre automatique** : La fenêtre du navigateur s'ouvre toute seule la première fois que Claude en a besoin. Laissez cette fenêtre ouverte pendant votre échange avec Claude.
 - **Collaboration directe** : Vous pouvez regarder Claude travailler en direct et intervenir vous-même à la souris sur la carte à tout instant.
-- **Fenêtre visible ou cachée** : par défaut la fenêtre est visible, vous regardez donc l'IA travailler en direct. Pour la cacher (mode « headless », sans fenêtre), mettez `"headless": true` dans `config/fmg-mcp.json` ou la variable d'environnement `FMG_HEADLESS=1` dans les réglages de votre programme d'IA. Le mode caché sert aux serveurs et aux tests automatiques ; l'IA voit toujours la carte grâce aux captures.
+- **Fenêtre visible ou cachée** : par défaut la fenêtre est visible avec une discrète pilule d'activité en direct pendant que l'IA travaille (automatiquement masquée sur les captures et exports). Demandez à l'IA de basculer à chaud entre fenêtre visible et mode « headless » via `map_window` sans perdre la carte, ou réglez `"headless": true` / `"activityBanner": false` dans `config/fmg-mcp.json` (`FMG_HEADLESS=1`, `FMG_ACTIVITY_BANNER=0`).
 - **Sauvegarde automatique** : Les cartes sont enregistrées automatiquement chaque minute dans le dossier `maps` (`autosave.map`) et rechargées au lancement suivant.
 - **Annulation** : Chaque modification effectuée par Claude peut être annulée. Si le résultat ne vous convient pas, dites simplement « Annule ça » (Claude utilise `map_undo`).
 
@@ -112,7 +112,8 @@ Outils MCP disponibles :
 - `map_layers` : Affiche ou masque des calques, applique un préréglage de calques d'Azgaar (politique, culturelle, relief, physique...), ou affiche exactement les calques demandés.
 - `map_file` : Sauvegarde, chargement, liste et génération de nouvelles cartes (avec graine, taille et réglages de génération).
 - `map_commands` : Découverte des actions de modification et de leurs paramètres.
-- `map_status` : État du moteur et de la connexion.
+- `map_window` : Bascule à chaud entre fenêtre visible en direct et mode headless silencieux (en conservant la carte, les calques et la caméra), ou active/masque la pilule d'activité.
+- `map_status` : État du moteur, mode d'affichage et connexion.
 - `map_export` : Exporte vers des fichiers, exactement comme le menu Export d'Azgaar : images (SVG, PNG, JPEG, tuiles PNG), données (JSON, GeoJSON, CSV) et fichier `.map`. L'IA peut d'abord choisir ce qui est dessiné (« seulement le relief et les cultures »), puis exporter. Les fichiers arrivent dans le dossier `exports`.
 - `map_options` : Lit et règle la façon dont la prochaine carte est générée (nombre d'États, cultures, religions, modèle de relief, climat, unités, calendrier, nom de la carte...), contrôlé par les règles d'Azgaar.
 - `map_menu` : Lance les actions propres à Azgaar : ouvrir n'importe quel éditeur ou aperçu, régénérer fleuves, villes, cultures, religions, États, marqueurs, armées, économie..., ouvrir les graphiques.

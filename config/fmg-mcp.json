@@ -56,7 +56,8 @@
   "browser": {
     "channel": "chrome",
     "executablePath": null,
-    "headless": true,
+    "headless": false,
+    "activityBanner": true,
     "viewport": {
       "width": 1920,
       "height": 1080

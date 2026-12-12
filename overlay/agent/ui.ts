@@ -21,6 +21,7 @@ function pruneRefs(): void {
 }
 
 const visible = (el: Element): boolean => {
+  if (el.closest("[data-fmg-agent-ui]")) return false;
   const rect = (el as HTMLElement).getBoundingClientRect();
   const style = getComputedStyle(el);
   return style.display !== "none" && style.visibility !== "hidden" && (rect.width > 0 || rect.height > 0);
@@ -100,7 +101,8 @@ function inScope(scope: Scope, includeHidden = false): HTMLElement[] {
   const seen = new Set<HTMLElement>();
   const rootsToScan = includeHidden && scope === "page" ? [document.body] : roots(scope);
   for (const root of rootsToScan)
-    for (const el of root.querySelectorAll<HTMLElement>(CONTROLS)) if (includeHidden || visible(el)) seen.add(el);
+    for (const el of root.querySelectorAll<HTMLElement>(CONTROLS))
+      if (!el.closest("[data-fmg-agent-ui]") && (includeHidden || visible(el))) seen.add(el);
   return [...seen];
 }
 

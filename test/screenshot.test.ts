@@ -141,4 +141,47 @@ describe("screenshot size guard", { timeout: 180000 }, () => {
       await web.close();
     }
   });
+
+  it("hides the live activity banner during screenshots and scaled captures, then restores it", async () => {
+    const cfg = loadConfig();
+    cfg.browser.headless = true;
+    cfg.browser.activityBanner = true;
+    cfg.browser.channel = process.env.FMG_TEST_CHANNEL ?? null;
+    cfg.browser.fallbackChannels = [];
+    cfg.browser.executablePath = process.env.FMG_TEST_CHROMIUM ?? null;
+    cfg.browser.args = (process.env.FMG_TEST_ARGS ?? "").split(",").filter(Boolean);
+    cfg.profileDir = join(work, "activity-shot-profile");
+    cfg.map.seed = "trois";
+    cfg.browser.viewport = { width: 1280, height: 720 }; cfg.map.width = 1280; cfg.map.height = 720;
+
+    const web = await startStaticServer(cfg.azgaarDist, "127.0.0.1", 0);
+    const session = new MapSession(cfg, web.url);
+    try {
+      const page = await session.ensure();
+      // Wait for Azgaar's startup fade-in to settle so consecutive frames are byte-identical.
+      let baseline = await session.screenshot({ format: "png", maxBytes: 5_000_000 });
+      for (let i = 0; i < 20; i += 1) {
+        await page.waitForTimeout(250);
+        const next = await session.screenshot({ format: "png", maxBytes: 5_000_000 });
+        const stable = next.data.equals(baseline.data);
+        baseline = next;
+        if (stable) break;
+      }
+      const scaledBase = await session.captureScaled(1, "png", 92);
+      await session.setActivity("working", "Editing map", "assignState");
+      const before = await session.call<{ visible: boolean; status: string }>("getActivity");
+      assert.equal(before.visible, true);
+      const rawWithBanner = await page.screenshot({ type: "png" });
+      assert.equal(rawWithBanner.equals(baseline.data), false, "live activity banner is really painted in the browser window");
+      const withBanner = await session.screenshot({ format: "png", maxBytes: 5_000_000 });
+      const scaledWithBanner = await session.captureScaled(1, "png", 92);
+      assert.ok(withBanner.data.equals(baseline.data), "live activity banner must not appear in screenshots");
+      assert.ok(scaledWithBanner.equals(scaledBase), "live activity banner must not appear in scaled exports");
+      const after = await session.call<{ visible: boolean; status: string }>("getActivity");
+      assert.equal(after.visible, true, "activity banner must return after the capture");
+    } finally {
+      await session.close();
+      await web.close();
+    }
+  });
 });

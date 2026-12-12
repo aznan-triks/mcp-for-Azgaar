@@ -84,7 +84,9 @@ export const militaryCommands: Command[] = [
     },
     run(p) {
       const stateId = p.stateId as number;
-      const military = pack.states[stateId]?.military ?? [];
+      const state = pack.states[stateId];
+      if (!state || state.removed) throw new AgentError(`State ${stateId} does not exist`);
+      const military = state.military ?? [];
       if (military.some(r => r.i >= REGIMENT_ID_FACTOR - 1))
         throw new AgentError("Composite regiment id capacity exhausted");
       const regimentId = Military.add(stateId, p.x as number, p.y as number);

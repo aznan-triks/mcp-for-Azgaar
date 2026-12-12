@@ -24,10 +24,11 @@ Everything is in one JSON file. Nothing is read from your personal folders, and 
 | `server` | `{"host":"127.0.0.1","port":8765}` | The local HTTP server that serves Azgaar to the browser. |
 | `server.host` | `127.0.0.1` | Bind address. Keep 127.0.0.1: the map and the tools are unauthenticated by design. Any other value prints a warning at startup. |
 | `server.port` | `8765` | Preferred port; `npm run doctor` falls back to an ephemeral one when it is taken. |
-| `browser` | `{"channel":"chrome","executablePath":null,"headless":true,"viewport":{"width":1920,"height":1080},"readyTimeoutMs":120000,"args":[],"fallbackChannels":["msedge"],"seedStorage":{"fmg-disable-click-arrow-tooltip":"true"},"openOnStart":false}` | How the visible browser window is launched. |
+| `browser` | `{"channel":"chrome","executablePath":null,"headless":false,"activityBanner":true,"viewport":{"width":1920,"height":1080},"readyTimeoutMs":120000,"args":[],"fallbackChannels":["msedge"],"seedStorage":{"fmg-disable-click-arrow-tooltip":"true"},"openOnStart":false}` | How the visible browser window is launched. |
 | `browser.channel` | `chrome` | Playwright channel of the browser to use (`chrome`, `msedge`, …). |
 | `browser.executablePath` | `null` | Explicit browser binary, used when no channel is installed (CI, sandbox, portable Chromium). |
-| `browser.headless` | `true` | false shows you the map being edited; true is for tests and servers. |
+| `browser.headless` | `false` | false (default) shows you the map being edited live; true runs hidden (also switchable at runtime with `map_window`). |
+| `browser.activityBanner` | `true` | true (default) shows a compact live activity pill in the window while the AI works; automatically hidden from screenshots and exports (also toggleable with `map_window`). |
 | `browser.viewport` | `{"width":1920,"height":1080}` | Window size, and therefore the pixel size of `map_view` and `map_3d` pictures. |
 | `browser.viewport.width` | `1920` | Width in pixels (1920 by default). |
 | `browser.viewport.height` | `1080` | Height in pixels (1080 by default). |
@@ -90,6 +91,7 @@ Every variable is an override of the same settings, for the cases where editing 
 
 | Variable | Meaning |
 |---|---|
+| `FMG_ACTIVITY_BANNER` | `1` or `0` to show or hide the compact live activity pill in the browser window. |
 | `FMG_AGENT` | Not a variable: the bridge object `window.FMG_AGENT` that the tools call inside the page (mentioned here so the name is documented). |
 | `FMG_ALLOW_EVAL` | Overrides `allowEval` (`1` turns `map_eval` on). |
 | `FMG_CONFIG` | Path of an alternative JSON config instead of `config/fmg-mcp.json`. |
@@ -127,6 +129,7 @@ The bridge (the code compiled into Azgaar, `vendor/azgaar/src/agent/config.ts`) 
 | `labelPx` | 12 |
 | `settleMs` | 600 |
 | `importTimeoutMs` | 60000 |
+| `importTimeoutPerMbMs` | 15000 |
 | `listLimit` | 50 |
 | `regionMargin` | 0.08 |
 | `defaultRiverFlux` | 30 |
@@ -177,6 +180,16 @@ The bridge (the code compiled into Azgaar, `vendor/azgaar/src/agent/config.ts`) 
 | `diptychAtmosphereColor` | "rgba(80, 160, 255, 0.45)" |
 | `diptychAtmosphereMidColor` | "rgba(60, 130, 240, 0.15)" |
 | `diptychAtmosphereEndColor` | "rgba(0, 0, 0, 0)" |
+| `activityZIndex` | 9999 |
+| `activityLingerMs` | 3500 |
+| `activityBg` | "rgba(18, 22, 30, 0.88)" |
+| `activityBorder` | "rgba(255, 255, 255, 0.16)" |
+| `activityText` | "#f3f6fc" |
+| `activityDetailColor` | "#a8b3c7" |
+| `activityBusyColor` | "#38bdf8" |
+| `activityDoneColor` | "#34d399" |
+| `activityErrorColor` | "#f87171" |
+| `activityTextMax` | 120 |
 
 ## Two clients at once?
 

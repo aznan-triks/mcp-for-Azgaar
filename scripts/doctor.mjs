@@ -1,6 +1,6 @@
 // `npm run doctor`: checks everything the server needs and says what to fix. Opens a hidden browser to prove it works.
 //   --headed   show the browser window during the check
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -14,6 +14,18 @@ const fail = (msg, fix) => {
   bad += 1;
   console.log(`  FAIL  ${msg}${fix ? `\n        -> ${fix}` : ""}`);
 };
+
+/** Lists bridge source files under `agentSrcDir` that are newer than the built renderer (`distIndexFile`). */
+export function staleBridgeSources(agentSrcDir, distIndexFile) {
+  if (!existsSync(agentSrcDir) || !existsSync(distIndexFile)) return [];
+  const builtAt = statSync(distIndexFile).mtimeMs;
+  const walk = dir =>
+    readdirSync(dir).flatMap(name => {
+      const full = join(dir, name);
+      return statSync(full).isDirectory() ? walk(full) : full.endsWith(".ts") ? [full] : [];
+    });
+  return walk(agentSrcDir).filter(file => statSync(file).mtimeMs > builtAt);
+}
 
 /** Config files of AI clients that may hold an entry for this server (Claude Desktop, Gemini). */
 export function clientConfigFiles(home = homedir()) {
@@ -65,11 +77,14 @@ export async function doctor({ headed = false } = {}) {
     return finish();
   }
 
-  if (!existsSync(join(cfg.azgaarDist, "index.html"))) {
+  const distIndex = join(cfg.azgaarDist, "index.html");
+  if (!existsSync(distIndex)) {
     fail("Azgaar is not built", "run: npm run build:azgaar");
     return finish();
   }
   ok("Azgaar is built");
+  const staleSrc = staleBridgeSources(join(cfg.root, "vendor", "azgaar", "src", "agent"), distIndex);
+  if (staleSrc.length) warn(`${staleSrc.length} bridge source file(s) are newer than the Azgaar build — run: npm run build:azgaar`);
 
   try {
     mkdirSync(cfg.mapsDir, { recursive: true });
@@ -100,6 +115,9 @@ export async function doctor({ headed = false } = {}) {
   const started = Date.now();
   try {
     await session.ensure();
+    const missingMethods = await session.missingBridgeMethods();
+    if (missingMethods.length) fail(`built Azgaar bridge is out of date (missing: ${missingMethods.slice(0, 6).join(", ")})`, "run: npm run build:azgaar");
+    else ok("bridge methods match the MCP server");
     const s = await session.call("summary");
     ok(`browser launched (${session.usedChannel ?? "custom executable"}), map generated: ${s.counts.states} states, ${s.counts.burgs} cities, ${((Date.now() - started) / 1000).toFixed(1)} s`);
     const blocked = [...session.blockedRequests];

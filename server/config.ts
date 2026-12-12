@@ -20,6 +20,7 @@ const schema = z.object({
     seedStorage: z.record(z.string(), z.string()),
     executablePath: z.string().nullable(),
     headless: z.boolean(),
+    activityBanner: z.boolean().default(true), // live compact status pill in the browser window while the AI works (hidden from captures)
     openOnStart: z.boolean(), // false: the window opens at the first tool that needs the map, not when the AI client starts
     viewport: z.object({ width: z.number().int().min(320), height: z.number().int().min(240) }),
     readyTimeoutMs: z.number().int().min(1000),
@@ -71,6 +72,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const cfg = parsed.data;
   const headless = flag(env.FMG_HEADLESS);
   if (headless !== undefined) cfg.browser.headless = headless;
+  const activityBanner = flag(env.FMG_ACTIVITY_BANNER);
+  if (activityBanner !== undefined) cfg.browser.activityBanner = activityBanner;
   if (env.FMG_EXECUTABLE_PATH) cfg.browser.executablePath = env.FMG_EXECUTABLE_PATH;
   if (env.FMG_PORT) {
     const port = schema.shape.server.shape.port.safeParse(Number(env.FMG_PORT));

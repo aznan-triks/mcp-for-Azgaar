@@ -19,6 +19,17 @@ const PAGE_ERRORS_KEPT = 100; // const-ok: how many page errors the session keep
 
 const PROFILE_LOCK_FILES = ["SingletonLock", "SingletonCookie", "SingletonSocket"]; // const-ok: file names fixed by Chromium
 
+/** Bridge methods the MCP server calls on window.FMG_AGENT; used by doctor to catch stale Azgaar builds (D-032/D-035). */
+export const REQUIRED_BRIDGE_METHODS = [
+  "apiVersion", "configure", "describe", "isReady", "summary", "textMap", "list", "locate",
+  "camera", "setCamera", "showRegion", "layers", "setLayers", "select", "apply", "lastFailureLeftMapDirty",
+  "annotate", "clearAnnotations", "setActivity", "setActivityHidden", "getActivity",
+  "exportMap", "importMap", "exportPicture", "renderInset", "validateInset", "validateSubmap", "downsampleImage",
+  "menuList", "menuRun", "uiList", "uiClick", "uiSet", "uiGet", "uiCloseDialogs",
+  "getSettings", "setSettings", "releaseSettings",
+  "open3d", "view3d", "capture3d", "captureDiptych", "close3d", "globeInfo", "setCleanMode"
+] as const;
+
 /**
  * A browser killed brutally leaves its profile lock behind and the next launch refuses to start (D-007).
  * On Linux/macOS the lock is a link named "<host>-<pid>": when that process is gone the lock is stale and removed.
@@ -55,6 +66,9 @@ export function profileLockHint(profileDir: string, message: string): string | n
 export class MapSession {
   private readonly cfg: Config;
   readonly baseUrl: string;
+  private headless: boolean;
+  private activityBanner: boolean;
+  private pendingRestore: { map: string; layers: string[]; camera: { x: number; y: number; scale: number } } | null = null;
   private context: BrowserContext | null = null;
   private page: Page | null = null;
   private launching: Promise<Page> | null = null;
@@ -68,6 +82,43 @@ export class MapSession {
   constructor(cfg: Config, baseUrl: string) {
     this.cfg = cfg;
     this.baseUrl = baseUrl;
+    this.headless = cfg.browser.headless;
+    this.activityBanner = cfg.browser.activityBanner;
+  }
+
+  isHeadless(): boolean {
+    return this.headless;
+  }
+
+  isActivityBannerEnabled(): boolean {
+    return this.activityBanner;
+  }
+
+  async setActivityBanner(enabled: boolean): Promise<void> {
+    this.activityBanner = enabled;
+    if (!enabled) await this.setActivity("idle");
+  }
+
+  /** Shows the current agent action in the visible window (never launches a closed browser and never fails a tool). */
+  async setActivity(status: "idle" | "working" | "done" | "error", label?: string, detail?: string): Promise<void> {
+    if (!this.isOpen() || (!this.activityBanner && status !== "idle")) return;
+    const page = this.page;
+    if (!page || page.isClosed()) return;
+    await page
+      .evaluate(
+        payload => (window as unknown as AgentWindow).FMG_AGENT?.setActivity?.(payload),
+        { status, label, detail }
+      )
+      .catch(() => undefined);
+  }
+
+  private async withActivityHidden<T>(page: Page, fn: () => Promise<T>): Promise<T> {
+    await page.evaluate(() => (window as unknown as AgentWindow).FMG_AGENT?.setActivityHidden?.(true)).catch(() => undefined);
+    try {
+      return await fn();
+    } finally {
+      await page.evaluate(() => (window as unknown as AgentWindow).FMG_AGENT?.setActivityHidden?.(false)).catch(() => undefined);
+    }
   }
 
   private urlFor(opts: OpenOptions): string {
@@ -96,7 +147,7 @@ export class MapSession {
     mkdirSync(this.cfg.profileDir, { recursive: true });
     if (releaseStaleProfileLock(this.cfg.profileDir)) this.startupWarnings.push("A stale browser profile lock (left by a crashed browser) was removed.");
     // Azgaar picks its interface language (and default units) from the browser: "en" = English with metric units, as the bridge and tools expect
-    const base = { headless: browser.headless, viewport: browser.viewport, deviceScaleFactor: 1, locale: "en", serviceWorkers: "block" as const, args: browser.args };
+    const base = { headless: this.headless, viewport: browser.viewport, deviceScaleFactor: 1, locale: "en", serviceWorkers: "block" as const, args: browser.args };
     if (browser.executablePath) {
       this.usedChannel = null;
       try {
@@ -173,10 +224,18 @@ export class MapSession {
     page.on("dialog", d => void d.dismiss());
     this.page = page;
     await this.load(page, {});
-    try {
-      await this.afterLaunch?.();
-    } catch (err) {
-      this.startupWarnings.push(`could not restore the previous map, a new one was generated: ${err instanceof Error ? err.message : String(err)}`);
+    const restore = this.pendingRestore;
+    this.pendingRestore = null;
+    if (restore) {
+      await this.call("importMap", restore.map);
+      await this.call("setLayers", { only: restore.layers });
+      await this.call("setCamera", { x: restore.camera.x, y: restore.camera.y, scale: restore.camera.scale, duration: 0 });
+    } else {
+      try {
+        await this.afterLaunch?.();
+      } catch (err) {
+        this.startupWarnings.push(`could not restore the previous map, a new one was generated: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
     return page;
   }
@@ -230,10 +289,70 @@ export class MapSession {
   async call<T>(method: string, ...args: unknown[]): Promise<T> {
     const page = await this.ensure();
     try {
-      return (await page.evaluate(([m, a]) => (window as unknown as AgentWindow).FMG_AGENT[m as string](...(a as unknown[])), [method, args] as const)) as T;
+      return (await page.evaluate(([m, a]) => {
+        const agent = (window as unknown as Partial<AgentWindow>).FMG_AGENT;
+        if (!agent) throw new Error("FMG_AGENT bridge is missing in the map page (stale or incomplete Azgaar build). Run: npm run build:azgaar");
+        const fn = agent[m as string];
+        if (typeof fn !== "function")
+          throw new Error(`FMG_AGENT.${String(m)} is not available in the built Azgaar renderer (stale build). Run: npm run build:azgaar`);
+        return fn(...(a as unknown[]));
+      }, [method, args] as const)) as T;
     } catch (err) {
       throw new Error(cleanError(err));
     }
+  }
+
+  /** Lists any bridge methods the server expects that are absent from the currently built Azgaar renderer. */
+  async missingBridgeMethods(expected: readonly string[] = REQUIRED_BRIDGE_METHODS): Promise<string[]> {
+    const page = await this.ensure();
+    return await page.evaluate(names => {
+      const agent = (window as unknown as Partial<AgentWindow>).FMG_AGENT;
+      if (!agent) return [...names];
+      return names.filter(name => typeof agent[name] !== "function");
+    }, [...expected]);
+  }
+
+  /** Restarts an open browser (e.g. to toggle headless mode) while preserving the live map, active layers and camera. */
+  async relaunchPreservingState(targetHeadless = this.headless): Promise<{ headless: boolean; browserOpen: boolean; restarted: boolean; preservedMap: boolean }> {
+    const previousHeadless = this.headless;
+    if (!this.isOpen()) {
+      this.headless = targetHeadless;
+      return { headless: this.headless, browserOpen: false, restarted: false, preservedMap: false };
+    }
+    const map = await this.call<string>("exportMap");
+    const layers = (await this.call<{ active: string[] }>("layers")).active;
+    const cam = await this.call<{ scale: number; visibleMapArea: { x0: number; y0: number; x1: number; y1: number } }>("camera");
+    const b = cam.visibleMapArea;
+    const snapshot = { map, layers, camera: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, scale: cam.scale } };
+    await this.close();
+    this.headless = targetHeadless;
+    this.pendingRestore = snapshot;
+    try {
+      await this.ensure();
+      return { headless: this.headless, browserOpen: this.isOpen(), restarted: true, preservedMap: true };
+    } catch (err) {
+      // Switching failed (e.g. visible window requested without a display): recover the previous mode with the same map.
+      this.headless = previousHeadless;
+      this.pendingRestore = snapshot;
+      await this.ensure().catch(() => {
+        this.pendingRestore = null;
+      });
+      throw err;
+    }
+  }
+
+  /** Switches between visible window (headless=false) and background headless mode (headless=true) at runtime. */
+  async setHeadless(headless: boolean, opts: { open?: boolean } = {}): Promise<{ headless: boolean; browserOpen: boolean; restarted: boolean; preservedMap: boolean }> {
+    if (this.headless === headless) {
+      if (opts.open && !this.isOpen()) await this.ensure();
+      return { headless: this.headless, browserOpen: this.isOpen(), restarted: false, preservedMap: false };
+    }
+    if (!this.isOpen()) {
+      this.headless = headless;
+      if (opts.open) await this.ensure();
+      return { headless: this.headless, browserOpen: this.isOpen(), restarted: false, preservedMap: false };
+    }
+    return await this.relaunchPreservingState(headless);
   }
 
   /**
@@ -245,11 +364,13 @@ export class MapSession {
     const { jpegQuality, maxImageBytes } = this.cfg.view;
     const format = opts.format ?? this.cfg.view.format;
     const maxBytes = opts.maxBytes ?? maxImageBytes;
-    if (format === "png") {
-      const png = await page.screenshot({ type: "png" });
-      if (png.length <= maxBytes) return { data: png, mimeType: "image/png" };
-    }
-    return { data: await page.screenshot({ type: "jpeg", quality: jpegQuality }), mimeType: "image/jpeg" };
+    return await this.withActivityHidden(page, async () => {
+      if (format === "png") {
+        const png = await page.screenshot({ type: "png" });
+        if (png.length <= maxBytes) return { data: png, mimeType: "image/png" };
+      }
+      return { data: await page.screenshot({ type: "jpeg", quality: jpegQuality }), mimeType: "image/jpeg" };
+    });
   }
 
   /** The browser window size in CSS pixels. */
@@ -261,17 +382,19 @@ export class MapSession {
   async captureScaled(scale: number, format: "png" | "jpeg", jpegQuality: number): Promise<Buffer> {
     const page = await this.ensure();
     const { width, height } = this.viewportSize();
-    const cdp = await page.context().newCDPSession(page);
-    try {
-      const shot = await cdp.send("Page.captureScreenshot", {
-        format,
-        ...(format === "jpeg" ? { quality: jpegQuality } : {}),
-        clip: { x: 0, y: 0, width, height, scale }
-      });
-      return Buffer.from(shot.data, "base64");
-    } finally {
-      await cdp.detach().catch(() => undefined);
-    }
+    return await this.withActivityHidden(page, async () => {
+      const cdp = await page.context().newCDPSession(page);
+      try {
+        const shot = await cdp.send("Page.captureScreenshot", {
+          format,
+          ...(format === "jpeg" ? { quality: jpegQuality } : {}),
+          clip: { x: 0, y: 0, width, height, scale }
+        });
+        return Buffer.from(shot.data, "base64");
+      } finally {
+        await cdp.detach().catch(() => undefined);
+      }
+    });
   }
 
   /** Opt-in vector screenshot at a higher scale, filtered in the same page by FMG_AGENT.

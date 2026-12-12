@@ -16,6 +16,7 @@ export interface AgentConfig {
   labelPx: number; // label size in screen pixels, whatever the zoom
   settleMs: number; // wait after a map load before reading the state
   importTimeoutMs: number;
+  importTimeoutPerMbMs: number; // extra timeout budget per MB of .map file
   listLimit: number; // default size of list answers
   regionMargin: number; // empty border kept around a region shown with showRegion, as a fraction of the region size
   defaultRiverFlux: number; // flux given to the cells of a hand-drawn river that carry less (sets its width)
@@ -66,6 +67,16 @@ export interface AgentConfig {
   diptychAtmosphereColor: string; // atmospheric limb glow start
   diptychAtmosphereMidColor: string; // atmospheric limb glow mid
   diptychAtmosphereEndColor: string; // atmospheric limb glow end
+  activityZIndex: number; // stacking order of the live activity pill (above Azgaar dialogs)
+  activityLingerMs: number; // how long a finished or failed action stays visible before fading out
+  activityBg: string; // background colour of the live activity pill
+  activityBorder: string; // border colour of the live activity pill
+  activityText: string; // primary text colour of the live activity pill
+  activityDetailColor: string; // muted detail text colour of the live activity pill
+  activityBusyColor: string; // pulsing indicator colour while an action is running
+  activityDoneColor: string; // indicator colour when an action finishes
+  activityErrorColor: string; // indicator colour when an action fails
+  activityTextMax: number; // maximum characters shown in the activity label or detail
 }
 
 export const DEFAULT_CONFIG: AgentConfig = {
@@ -85,6 +96,7 @@ export const DEFAULT_CONFIG: AgentConfig = {
   labelPx: 12,
   settleMs: 600,
   importTimeoutMs: 60000,
+  importTimeoutPerMbMs: 15000,
   listLimit: 50,
   regionMargin: 0.08,
   defaultRiverFlux: 30,
@@ -134,7 +146,17 @@ export const DEFAULT_CONFIG: AgentConfig = {
   diptychSubtextColor: "#94a3b8",
   diptychAtmosphereColor: "rgba(80, 160, 255, 0.45)",
   diptychAtmosphereMidColor: "rgba(60, 130, 240, 0.15)",
-  diptychAtmosphereEndColor: "rgba(0, 0, 0, 0)"
+  diptychAtmosphereEndColor: "rgba(0, 0, 0, 0)",
+  activityZIndex: 9999,
+  activityLingerMs: 3500,
+  activityBg: "rgba(18, 22, 30, 0.88)",
+  activityBorder: "rgba(255, 255, 255, 0.16)",
+  activityText: "#f3f6fc",
+  activityDetailColor: "#a8b3c7",
+  activityBusyColor: "#38bdf8",
+  activityDoneColor: "#34d399",
+  activityErrorColor: "#f87171",
+  activityTextMax: 120
 };
 
 export const config: AgentConfig = { ...DEFAULT_CONFIG };

@@ -6,6 +6,9 @@ import { config } from "./config";
 import { dropSelections, restoreSelections, snapshotSelections } from "./selection";
 import { AgentError } from "./types";
 
+const BYTES_PER_MB = 1024 * 1024; // const-ok: byte-to-megabyte unit conversion
+const MS_PER_SECOND = 1000; // const-ok: millisecond-to-second unit conversion
+
 /** The exact text of a .map file for the current map. */
 export async function exportMap(): Promise<string> {
   return await Services.Save.prepareMapData();
@@ -18,25 +21,37 @@ export async function exportMap(): Promise<string> {
 export async function importMap(text: string, keepSelections = false): Promise<void> {
   if (options.app.mode)
     throw new AgentError("Cannot load a map while Azgaar is in edit mode (close the active editor first)");
-  const before = mapHistory.length;
+  const previousLast = mapHistory.at(-1);
   const kept = keepSelections ? snapshotSelections() : null;
   const existingAlerts = new Set(
     [...document.querySelectorAll<HTMLElement>(".dialog-content.message")].map(el => el.id).filter(Boolean)
   );
-  Services.Load.uploadMap(new Blob([text]));
-  const started = Date.now();
-  while (mapHistory.length <= before) {
-    const alertEl = [...document.querySelectorAll<HTMLElement>(".dialog-content.message")].find(
-      el => el.id && !existingAlerts.has(el.id)
-    );
-    if (alertEl) {
-      const title = alertEl.closest(".dialog-window")?.querySelector(".dialog-title")?.textContent?.trim();
-      const detail = (alertEl.textContent || "").replace(/\s+/g, " ").trim();
-      Dialog.close(alertEl.id);
-      throw new AgentError(`Loading the map failed${title ? ` (${title})` : ""}: ${detail || "invalid map file"}`);
+  let generated = false;
+  const onGenerated = (): void => {
+    generated = true;
+  };
+  // Listen on Azgaar's own completion event AND track the tail reference so loading still resolves when mapHistory hits its 100-entry cap.
+  window.addEventListener("map:generated", onGenerated, { once: true });
+  const timeoutMs = config.importTimeoutMs + Math.ceil(text.length / BYTES_PER_MB) * config.importTimeoutPerMbMs;
+  try {
+    Services.Load.uploadMap(new Blob([text]));
+    const started = Date.now();
+    while (!generated && mapHistory.at(-1) === previousLast) {
+      const alertEl = [...document.querySelectorAll<HTMLElement>(".dialog-content.message")].find(
+        el => el.id && !existingAlerts.has(el.id)
+      );
+      if (alertEl) {
+        const title = alertEl.closest(".dialog-window")?.querySelector(".dialog-title")?.textContent?.trim();
+        const detail = (alertEl.textContent || "").replace(/\s+/g, " ").trim();
+        Dialog.close(alertEl.id);
+        throw new AgentError(`Loading the map failed${title ? ` (${title})` : ""}: ${detail || "invalid map file"}`);
+      }
+      if (Date.now() - started > timeoutMs)
+        throw new AgentError(`Loading the map timed out after ${Math.round(timeoutMs / MS_PER_SECOND)} s`);
+      await new Promise(resolve => setTimeout(resolve, 50));
     }
-    if (Date.now() - started > config.importTimeoutMs) throw new AgentError("Loading the map timed out");
-    await new Promise(resolve => setTimeout(resolve, 50));
+  } finally {
+    window.removeEventListener("map:generated", onGenerated);
   }
   await new Promise(resolve => setTimeout(resolve, config.settleMs));
   restoreAnnotations(text);

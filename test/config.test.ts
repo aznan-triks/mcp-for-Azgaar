@@ -14,6 +14,12 @@ describe("portable directories", () => {
     assert.equal(loadConfig({ FMG_EXPORTS_DIR: join(work, "my exports") }).exportsDir, join(work, "my exports"));
     assert.equal(loadConfig({ FMG_TEXT_ONLY: "1" }).view.textOnly, true);
     assert.equal(loadConfig({ FMG_TEXT_ONLY: "0" }).view.textOnly, false);
+    assert.equal(loadConfig({}).browser.headless, false);
+    assert.equal(loadConfig({ FMG_HEADLESS: "1" }).browser.headless, true);
+    assert.equal(loadConfig({ FMG_HEADLESS: "0" }).browser.headless, false);
+    assert.equal(loadConfig({}).browser.activityBanner, true);
+    assert.equal(loadConfig({ FMG_ACTIVITY_BANNER: "0" }).browser.activityBanner, false);
+    assert.equal(loadConfig({ FMG_ACTIVITY_BANNER: "1" }).browser.activityBanner, true);
   });
 
   it("rejects Windows drive paths on non-Windows hosts, including overrides", t => {

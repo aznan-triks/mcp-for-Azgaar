@@ -26,7 +26,7 @@ function el<K extends keyof SVGElementTagNameMap>(
 function layers(): { root: SVGSVGElement; selection: SVGGElement; aux: SVGGElement } {
   let root = document.getElementById(OVERLAY_ID) as SVGSVGElement | null;
   if (!root) {
-    root = el("svg", { id: OVERLAY_ID, width: "100%", height: "100%" });
+    root = el("svg", { id: OVERLAY_ID, width: "100%", height: "100%", "data-fmg-agent-ui": "true" });
     // Outside #map on purpose: the saved .map file serialises #map only.
     root.style.cssText = `position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:${config.overlayZIndex}`;
     root.append(el("g", { id: `${OVERLAY_ID}-sel` }), el("g", { id: `${OVERLAY_ID}-aux` }));
@@ -126,26 +126,28 @@ export function drawAnnotations(options: OverlayOptions): {
 
   if (options.grid) {
     const longest = Math.max(b.x1 - b.x0, b.y1 - b.y0);
-    const step = niceStep(longest / config.gridDivisions);
-    out.gridStep = step;
-    const path: string[] = [];
-    for (let x = Math.ceil(b.x0 / step) * step; x <= b.x1; x += step) path.push(`M${x},${b.y0}L${x},${b.y1}`);
-    for (let y = Math.ceil(b.y0 / step) * step; y <= b.y1; y += step) path.push(`M${b.x0},${y}L${b.x1},${y}`);
-    aux.append(
-      el("path", {
-        d: path.join(""),
-        stroke: config.gridStroke,
-        "stroke-width": 1,
-        "stroke-dasharray": "4 4",
-        fill: "none",
-        "vector-effect": "non-scaling-stroke"
-      })
-    );
-    const pad = (config.labelPx * 0.8) / scale;
-    for (let x = Math.ceil(b.x0 / step) * step; x <= b.x1; x += step)
-      label(aux, x, b.y0 + pad, String(Math.round(x)), scale);
-    for (let y = Math.ceil(b.y0 / step) * step; y <= b.y1; y += step)
-      label(aux, b.x0 + pad * 1.6, y, String(Math.round(y)), scale);
+    if (longest > 0) {
+      const step = niceStep(longest / config.gridDivisions);
+      out.gridStep = step;
+      const path: string[] = [];
+      for (let x = Math.ceil(b.x0 / step) * step; x <= b.x1; x += step) path.push(`M${x},${b.y0}L${x},${b.y1}`);
+      for (let y = Math.ceil(b.y0 / step) * step; y <= b.y1; y += step) path.push(`M${b.x0},${y}L${b.x1},${y}`);
+      aux.append(
+        el("path", {
+          d: path.join(""),
+          stroke: config.gridStroke,
+          "stroke-width": 1,
+          "stroke-dasharray": "4 4",
+          fill: "none",
+          "vector-effect": "non-scaling-stroke"
+        })
+      );
+      const pad = (config.labelPx * 0.8) / scale;
+      for (let x = Math.ceil(b.x0 / step) * step; x <= b.x1; x += step)
+        label(aux, x, b.y0 + pad, String(Math.round(x)), scale);
+      for (let y = Math.ceil(b.y0 / step) * step; y <= b.y1; y += step)
+        label(aux, b.x0 + pad * 1.6, y, String(Math.round(y)), scale);
+    }
   }
 
   if (options.cellIds) {

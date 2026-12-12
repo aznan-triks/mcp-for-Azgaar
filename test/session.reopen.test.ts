@@ -80,4 +80,26 @@ describe("reopening after the person closed the window", { timeout: 180000 }, ()
       await web.close();
     }
   });
+
+  it("runtime relaunch preserves live map edits, active layers and camera framing", async () => {
+    const { session, web, names } = await setup("relaunch");
+    try {
+      await session.call("setLayers", { only: ["states", "rivers"] });
+      await session.call("setCamera", { x: 420, y: 260, scale: 3, duration: 0 });
+      const camBefore = await session.call<{ scale: number }>("camera");
+      const switched = await session.relaunchPreservingState(true);
+      assert.equal(switched.restarted, true);
+      assert.equal(switched.preservedMap, true);
+      assert.equal(switched.headless, true);
+      assert.equal(session.isOpen(), true);
+      assert.ok((await names()).includes("Marker relaunch"), "live edits survive relaunch");
+      const layersAfter = (await session.call<{ active: string[] }>("layers")).active;
+      assert.deepEqual([...layersAfter].sort(), ["rivers", "states"], "active layers survive relaunch");
+      const camAfter = await session.call<{ scale: number }>("camera");
+      assert.ok(Math.abs(camAfter.scale - camBefore.scale) < 0.05, `camera scale preserved (${camBefore.scale} -> ${camAfter.scale})`);
+    } finally {
+      await session.close();
+      await web.close();
+    }
+  });
 });

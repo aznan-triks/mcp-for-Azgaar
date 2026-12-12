@@ -1,6 +1,6 @@
 import { Burgs } from "@/model/political/burgs-generator";
 import type { State } from "@/model/political/states-generator";
-import { States } from "@/model/political/states-generator";
+import { STATE_FORMS, States } from "@/model/political/states-generator";
 import { redrawEmblem, removeEmblem } from "@/renderers/draw-emblems";
 import { Layers } from "@/renderers/layers";
 import { unfog } from "@/renderers/overlays/fogging";
@@ -172,4 +172,61 @@ const mergeStates: Command = {
   }
 };
 
-export const stateCommands: Command[] = [createState, removeState, setCapital, mergeStates];
+const GOVERNMENT_FORMS = Object.keys(STATE_FORMS) as readonly string[];
+
+const setStateForm: Command = {
+  name: "setStateForm",
+  description:
+    "Change a state's government form (e.g. Kingdom, Republic, Triarchy, Empire, Free City) and rebuild its full name and map label. Pass an empty string for form_name to clear it. `form` (Monarchy, Republic, Union, Theocracy, Anarchy) is inferred automatically for known form names, or can be given explicitly for custom titles like Triarchy. Optional `full_name` overrides the auto-rebuilt full name.",
+  params: {
+    state: { type: "integer", required: true, min: 1, description: "State id" },
+    form_name: {
+      type: "string",
+      required: true,
+      allowEmpty: true,
+      description: "Title shown in the state's full name (e.g. 'Triarchy', 'Kingdom', or '' to clear)"
+    },
+    form: {
+      type: "string",
+      enum: GOVERNMENT_FORMS,
+      description: `Government category (${GOVERNMENT_FORMS.join(", ")}); inferred from form_name when omitted`
+    },
+    full_name: {
+      type: "string",
+      description: "Optional explicit full name shown on the map (rebuilt from name + form_name if omitted)"
+    }
+  },
+  run(p: Params): CommandResult {
+    const id = p.state as number;
+    const state = liveState(id);
+    const fullName = p.full_name as string | undefined;
+    if (fullName !== undefined && !fullName.trim()) throw new AgentError("setStateForm: full_name must not be blank");
+    const before = {
+      form: state.form ?? null,
+      formName: state.formName ?? null,
+      fullName: state.fullName ?? state.name
+    };
+    try {
+      States.setForm(id, p.form_name as string, p.form as string | undefined);
+      if (fullName !== undefined) States.setFullName(id, fullName);
+    } catch (err) {
+      throw new AgentError(`setStateForm: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (state.label?.text) delete state.label.text;
+    Layers.draw("labels");
+    refreshStatistics();
+    const after = {
+      form: state.form ?? null,
+      formName: state.formName ?? null,
+      fullName: state.fullName ?? state.name
+    };
+    return {
+      ok: true,
+      message: `State ${id} form set to "${after.formName ?? "(none)"}" (${after.fullName})`,
+      changed: 1,
+      details: { state: id, before, after }
+    };
+  }
+};
+
+export const stateCommands: Command[] = [createState, removeState, setCapital, mergeStates, setStateForm];

@@ -8,6 +8,7 @@ Every tool the MCP server offers, with its parameters. Your AI program shows the
 |---|---|
 | [`map_view`](#map_view) | See the map |
 | [`map_status`](#map_status) | Diagnostics |
+| [`map_window`](#map_window) | Show / hide live browser window |
 | [`map_summary`](#map_summary) | Map overview |
 | [`map_locate`](#map_locate) | What is at this point? |
 | [`map_list`](#map_list) | List entities |
@@ -48,9 +49,19 @@ Screenshot of what the browser window currently shows, plus a legend (state ids/
 
 ## map_status
 
-Health check: local address, page errors, and any outside-network request that was blocked (the map must run 100 % offline). Does not open the browser: browserOpen tells whether it is open (any map tool opens it).
+Health check: local address, window visibility mode (headless and live activity banner), page errors, and any outside-network request that was blocked (the map must run 100 % offline). Does not open the browser: browserOpen tells whether it is open (any map tool opens it).
 
 _No parameters._
+
+## map_window
+
+Switch between the visible live browser window (headless: false, default) and silent background mode (headless: true) at runtime without restarting the MCP server, or toggle the live activity banner shown while the agent works. Call with no arguments to inspect the current mode without opening the browser. When the browser is already open, changing headless restarts it seamlessly and preserves the current map, layers and camera (autosaved first). Pass open: true to launch the window immediately if it is not open yet. The activity banner is always hidden from screenshots and exports.
+
+| Parameter | Type | Required | Meaning |
+|---|---|---|---|
+| `headless` | boolean | no | false = visible live browser window (default); true = hidden headless mode |
+| `activity_banner` | boolean | no | true = show the compact live activity banner in the window (default); false = hide it |
+| `open` | boolean | no | true = open the browser immediately if it is not open yet |
 
 ## map_summary
 
@@ -72,7 +83,7 @@ Full facts about one cell: state, province, culture, religion, biome, height, bu
 
 ## map_list
 
-List entities: states, provinces, cultures, religions, burgs (cities, with their architecture and population in inhabitants), markers, markerTypes (the types addMarker accepts), routes, rivers, styles (the current visual preset and every style value setStyle can change), zones (zone id, type, fill, cell count), notes (entity key, type and sanitized HTML), military (composite id, regimentId, stateId, units), diplomacy (relations by state and chronicle), labels (what stands where on the map, with the shift moveLabel applied). `name` keeps only entries whose name contains that text (case-insensitive): the way to find a city or state by name. Provinces, burgs, zones, military and diplomacy can be filtered by state. Spatial filters: `rect` {x0, y0, x1, y1} restricts to a box; `near` {burg: id} or {river: id} or {x, y} sorts by distance; `within` limits distance; `direction` (N, NE, E, SE, S, SW, W, NW) keeps only entities on that compass side. Long lists are cut at `limit` (default 50); `total` is the real count.
+List entities: states (with form, formName, culture, cells, burgs), provinces, cultures (with type, nameBase, cells), religions, burgs (cities, with culture, province, architecture, lock and population in inhabitants), markers, markerTypes (the types addMarker accepts), routes, rivers, styles (the current visual preset and every style value setStyle can change), zones (zone id, type, fill, cell count), notes (entity key, type and sanitized HTML), military (composite id, regimentId, stateId, units), diplomacy (relations by state and chronicle), labels (what stands where on the map, with the shift moveLabel applied). `name` keeps only entries whose name contains that text (case-insensitive): the way to find a city or state by name. Provinces, burgs, zones, military and diplomacy can be filtered by state. Spatial filters: `rect` {x0, y0, x1, y1} restricts to a box; `near` {burg: id} or {river: id} or {x, y} sorts by distance; `within` limits distance; `direction` (N, NE, E, SE, S, SW, W, NW) keeps only entities on that compass side. Long lists are cut at `limit` (default 50); `total` is the real count.
 
 | Parameter | Type | Required | Meaning |
 |---|---|---|---|

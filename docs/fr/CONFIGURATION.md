@@ -24,10 +24,11 @@ Toute la configuration tient dans un seul fichier JSON. Rien n'est lu dans vos d
 | `server` | `{"host":"127.0.0.1","port":8765}` | Le serveur HTTP local qui sert Azgaar au navigateur. |
 | `server.host` | `127.0.0.1` | Adresse d'écoute. Garder 127.0.0.1 : la carte et les outils ne sont pas authentifiés, c'est assumé. Toute autre valeur affiche un avertissement au démarrage. |
 | `server.port` | `8765` | Port préféré ; `npm run doctor` se rabat sur un port éphémère s'il est occupé. |
-| `browser` | `{"channel":"chrome","executablePath":null,"headless":true,"viewport":{"width":1920,"height":1080},"readyTimeoutMs":120000,"args":[],"fallbackChannels":["msedge"],"seedStorage":{"fmg-disable-click-arrow-tooltip":"true"},"openOnStart":false}` | Lancement de la fenêtre de navigateur visible. |
+| `browser` | `{"channel":"chrome","executablePath":null,"headless":false,"activityBanner":true,"viewport":{"width":1920,"height":1080},"readyTimeoutMs":120000,"args":[],"fallbackChannels":["msedge"],"seedStorage":{"fmg-disable-click-arrow-tooltip":"true"},"openOnStart":false}` | Lancement de la fenêtre de navigateur visible. |
 | `browser.channel` | `chrome` | Canal Playwright du navigateur (`chrome`, `msedge`, …). |
 | `browser.executablePath` | `null` | Binaire de navigateur explicite, quand aucun canal n'est installé (CI, sandbox, Chromium portable). |
-| `browser.headless` | `true` | false affiche la carte pendant l'édition ; true pour les tests et les serveurs sans écran. |
+| `browser.headless` | `false` | false (défaut) affiche la carte pendant l'édition en direct ; true exécute sans fenêtre (commutable aussi à chaud via `map_window`). |
+| `browser.activityBanner` | `true` | true (défaut) affiche un discret bandeau d'activité en direct pendant que l'IA travaille ; masqué automatiquement des captures et exports (commutable via `map_window`). |
 | `browser.viewport` | `{"width":1920,"height":1080}` | Taille de fenêtre, donc la taille en pixels des images de `map_view` et `map_3d`. |
 | `browser.viewport.width` | `1920` | Largeur en pixels (1920 par défaut). |
 | `browser.viewport.height` | `1080` | Hauteur en pixels (1080 par défaut). |
@@ -90,6 +91,7 @@ Chaque variable surcharge le réglage correspondant, quand vous ne souhaitez pas
 
 | Variable | Rôle |
 |---|---|
+| `FMG_ACTIVITY_BANNER` | `1` ou `0` pour afficher ou masquer le discret bandeau d'activité en direct dans la fenêtre du navigateur. |
 | `FMG_AGENT` | Ce n'est pas une variable : c'est l'objet du pont, `window.FMG_AGENT`, que les outils appellent dans la page (cité ici pour documenter le nom). |
 | `FMG_ALLOW_EVAL` | Surcharge `allowEval` (`1` active `map_eval`). |
 | `FMG_CONFIG` | Chemin d'une configuration JSON alternative à `config/fmg-mcp.json`. |
@@ -127,6 +129,7 @@ Le pont (le code compilé dans Azgaar, `vendor/azgaar/src/agent/config.ts`) a se
 | `labelPx` | 12 |
 | `settleMs` | 600 |
 | `importTimeoutMs` | 60000 |
+| `importTimeoutPerMbMs` | 15000 |
 | `listLimit` | 50 |
 | `regionMargin` | 0.08 |
 | `defaultRiverFlux` | 30 |
@@ -177,6 +180,16 @@ Le pont (le code compilé dans Azgaar, `vendor/azgaar/src/agent/config.ts`) a se
 | `diptychAtmosphereColor` | "rgba(80, 160, 255, 0.45)" |
 | `diptychAtmosphereMidColor` | "rgba(60, 130, 240, 0.15)" |
 | `diptychAtmosphereEndColor` | "rgba(0, 0, 0, 0)" |
+| `activityZIndex` | 9999 |
+| `activityLingerMs` | 3500 |
+| `activityBg` | "rgba(18, 22, 30, 0.88)" |
+| `activityBorder` | "rgba(255, 255, 255, 0.16)" |
+| `activityText` | "#f3f6fc" |
+| `activityDetailColor` | "#a8b3c7" |
+| `activityBusyColor` | "#38bdf8" |
+| `activityDoneColor` | "#34d399" |
+| `activityErrorColor` | "#f87171" |
+| `activityTextMax` | 120 |
 
 ## Deux clients en même temps ?
 

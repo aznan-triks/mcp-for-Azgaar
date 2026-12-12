@@ -1,6 +1,6 @@
 import { States } from "@/model/political/states-generator";
 import { Events, type MapEvent } from "@/model/story/events";
-import type { Command, CommandResult } from "../types";
+import { AgentError, type Command, type CommandResult } from "../types";
 
 const done = (message: string): CommandResult => ({ ok: true, message, changed: 1 });
 
@@ -26,7 +26,12 @@ export const diplomacyCommands: Command[] = [
       }
     },
     run(p) {
-      States.setRelation(p.stateId as number, p.targetStateId as number, p.status as string);
+      const a = p.stateId as number;
+      const b = p.targetStateId as number;
+      if (!pack.states[a] || pack.states[a].removed) throw new AgentError(`State ${a} does not exist`);
+      if (!pack.states[b] || pack.states[b].removed) throw new AgentError(`State ${b} does not exist`);
+      if (a === b) throw new AgentError("Relations are between two different states");
+      States.setRelation(a, b, p.status as string);
       return done("Diplomatic relation updated");
     }
   },

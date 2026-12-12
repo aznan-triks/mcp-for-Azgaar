@@ -8,14 +8,14 @@ import { captureInset, fitInlineImage, insetSchema } from "./inset.ts";
 import type { MapSession } from "./browser.ts";
 import type { Config } from "./config.ts";
 import type { History } from "./history.ts";
-import type { Content, ToolResult } from "./tools.ts";
+import type { ActivitySpec, Content, ToolResult } from "./tools.ts";
 
 export interface Kit {
   server: McpServer;
   cfg: Config;
   session: MapSession;
   history: History;
-  guarded: <A>(fn: (args: A) => Promise<ToolResult>) => (args: A) => Promise<ToolResult>;
+  guarded: <A>(fn: (args: A) => Promise<ToolResult>, activity?: ActivitySpec<A>) => (args: A) => Promise<ToolResult>;
   text: (value: unknown) => Content;
   viewContent: () => Promise<Content>;
   settle: () => Promise<void>;
@@ -191,24 +191,20 @@ export function registerExtraTools(kit: Kit): void {
           details.inlinePicture = bytes <= limit ? "the export itself" : `a preview (export heavier than ${limit} bytes)`;
           if (bytes <= limit) content.push({ type: "image", data: picture.toString("base64"), mimeType: MIME[fmt === "png" ? ".png" : ".jpg"] });
           else {
-            if (inset) {
-              content.push(
-                await fitInlineImage(session, picture.toString("base64"), outW, outH, limit, cfg.view.jpegQuality, {
-                  maxWidth: view.width,
-                  maxHeight: view.height,
-                  inputMimeType: fmt === "png" ? "image/png" : "image/jpeg"
-                })
-              );
-            } else {
-              const shot = await session.screenshot({ maxBytes: limit });
-              content.push({ type: "image", data: shot.data.toString("base64"), mimeType: shot.mimeType });
-            }
+            // Downscale the exported picture itself (never a post-finally screenshot, which would show restored layers/camera).
+            content.push(
+              await fitInlineImage(session, picture.toString("base64"), outW, outH, limit, cfg.view.jpegQuality, {
+                maxWidth: view.width,
+                maxHeight: view.height,
+                inputMimeType: fmt === "png" ? "image/png" : "image/jpeg"
+              })
+            );
           }
         }
       }
       content.push(text(details));
       return { content };
-    })
+    }, ({ format, name }) => ({ label: `Exporting ${format ?? cfg.export.format}`, detail: name }))
   );
 
   server.registerTool(
@@ -333,7 +329,7 @@ export function registerExtraTools(kit: Kit): void {
       const content: Content[] = shots.map(s => s.inline);
       content.push(text({ saved: shots.map(s => ({ view: s.label, file: s.file, widthPx: s.widthPx, heightPx: s.heightPx, bytes: s.bytes })), format: fmt, mode, preset: preset ?? null, clean: wantsClean, settings: opened?.settings, globe: globeInfo, notes }));
       return { content };
-    })
+    }, ({ mode, preset }) => ({ label: `Rendering 3D ${mode}`, detail: preset }))
   );
 
   server.registerTool(
@@ -351,7 +347,7 @@ export function registerExtraTools(kit: Kit): void {
       const result = await undoable(`menu ${id}`, () => session.call("menuRun", { id }));
       await settle();
       return { content: [text(result)] };
-    })
+    }, ({ action, id }) => ({ label: action === "run" ? "Running menu action" : "Listing menu actions", detail: id }))
   );
 
   server.registerTool(
@@ -410,7 +406,7 @@ export function registerExtraTools(kit: Kit): void {
         content.unshift(await viewContent());
       }
       return { content };
-    })
+    }, ({ action, text: label, id, ref }) => ({ label: `UI · ${action}`, detail: label ?? id ?? ref }))
   );
 
   server.registerTool(
@@ -427,6 +423,6 @@ export function registerExtraTools(kit: Kit): void {
       if (action === "release") return { content: [text(await session.call("releaseSettings", { names }))] };
       if (!values) throw new Error('map_options set: "values" is required');
       return { content: [text(await session.call("setSettings", { section, values }))] };
-    })
+    }, ({ action, section }) => ({ label: action === "set" ? "Updating options" : action === "release" ? "Releasing option pins" : "Reading options", detail: section }))
   );
 }

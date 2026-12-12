@@ -90,8 +90,8 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
     for (const word of ["map_summary", "map_list with name", "ring", "mergeStates", "map_layers", "scope all"]) assert.ok(guide.includes(word), `instructions must mention: ${word}`);
     const tools = (await client.listTools()).tools;
     const names = tools.map(t => t.name);
-    for (const n of ["map_view", "map_summary", "map_locate", "map_list", "map_select", "map_commands", "map_apply", "map_undo", "map_camera", "map_layers", "map_file", "map_status", "map_export", "map_3d", "map_menu", "map_ui", "map_options", "map_legend", "map_eval"]) assert.ok(names.includes(n), `missing ${n}`);
-    assert.equal(names.length, 19, "18 tools plus the opt-in map_eval");
+    for (const n of ["map_view", "map_summary", "map_locate", "map_list", "map_select", "map_commands", "map_apply", "map_undo", "map_camera", "map_layers", "map_file", "map_status", "map_window", "map_export", "map_3d", "map_menu", "map_ui", "map_options", "map_legend", "map_eval"]) assert.ok(names.includes(n), `missing ${n}`);
+    assert.equal(names.length, 20, "19 tools plus the opt-in map_eval");
     const formatSchema = tools.find(t => t.name === "map_export")?.inputSchema?.properties?.format as { enum?: unknown[] } | undefined;
     assert.equal(formatSchema?.enum?.length, 24, "all Azgaar picture, map, JSON, GeoJSON and CSV formats are exposed");
   });
@@ -559,6 +559,13 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
     client = await connect();
     const idle = json(await ok("map_status"));
     assert.equal(idle.browserOpen, false, "map_status must not open the window");
+    assert.equal(idle.headless, base.browser.headless);
+    assert.equal(idle.activityBanner, true);
+    const winBefore = json(await ok("map_window"));
+    assert.equal(winBefore.browserOpen, false, "inspecting map_window must not open the window");
+    assert.equal(json(await ok("map_window", { headless: !base.browser.headless })).browserOpen, false, "changing headless while closed stays lazy");
+    assert.equal(json(await ok("map_status")).headless, !base.browser.headless);
+    assert.equal(json(await ok("map_window", { headless: base.browser.headless })).headless, base.browser.headless);
     assert.equal((await ok("map_file", { action: "list" })).isError ?? false, false, "listing saved maps needs no window");
     assert.equal(json(await ok("map_status")).browserOpen, false);
     assert.equal((await client.listResources()).resources.length, 4);
@@ -567,6 +574,13 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
     assert.equal(json(await ok("map_status")).browserOpen, false, "resource/prompt discovery must stay lazy");
     await client.readResource({ uri: "fmg://map/summary" });
     assert.equal(json(await ok("map_status")).browserOpen, true, "reading a live resource opens the browser");
+    assert.equal(json(await ok("map_window", { activity_banner: false })).activityBanner, false);
+    assert.equal(json(await ok("map_eval", { code: "return FMG_AGENT.getActivity()" })).result.visible, false, "turning activity_banner off hides the pill");
+    assert.equal(json(await ok("map_window", { activity_banner: true })).activityBanner, true);
+    const act = json(await ok("map_eval", { code: "return FMG_AGENT.getActivity()" })).result;
+    assert.equal(act.status, "working", "activity banner shows active tool while it runs");
+    assert.equal(act.label, "Running script", "activity banner names the running tool");
+    assert.equal(act.visible, true, "activity banner is visible while a tool runs");
   });
 
   it("map_list error message enumerates all 15 supported kinds including diplomacy, military, zones, notes and styles", async () => {
@@ -1123,11 +1137,30 @@ describe("MCP server end to end", { timeout: 480000 }, () => {
     assert.ok((await call("map_options", { action: "set", values: { app: 1 } })).isError, "unknown keys are refused");
   });
 
-  it("has exactly 18 tools by default, without dynamic JavaScript execution", async () => {
+  it("setStateForm and regenerateBurgNames work end-to-end and undo cleanly (D-033)", async () => {
+    const before = json(await ok("map_summary"));
+    const target = before.states[0];
+    assert.ok(target && "form" in target && "formName" in target && "shortName" in target, "summary exposes state form metadata");
+    const formReply = json(await ok("map_apply", { command: "setStateForm", params: { state: target.id, form_name: "Triarchy", form: "Republic" } }));
+    assert.equal(formReply.result.details.after.form, "Republic");
+    assert.equal(formReply.result.details.after.formName, "Triarchy");
+    assert.ok(formReply.result.details.after.fullName.includes("Triarchy"));
+    await ok("map_undo", { action: "undo" });
+    const afterUndo = json(await ok("map_summary")).states.find((s: any) => s.id === target.id);
+    assert.equal(afterUndo.formName, target.formName, "undo restores previous formName");
+
+    const cultures = json(await ok("map_list", { kind: "cultures" }));
+    assert.ok(cultures.rows[0] && typeof cultures.rows[0].base === "number" && "nameBase" in cultures.rows[0], "cultures list exposes nameBase");
+    const regen = json(await ok("map_apply", { command: "regenerateBurgNames", params: { state: target.id, culture: cultures.rows[0].id } }));
+    assert.equal(regen.result.ok, true);
+    if (regen.result.changed > 0) await ok("map_undo", { action: "undo" });
+  });
+
+  it("has exactly 19 tools by default, without dynamic JavaScript execution", async () => {
     await client.close();
     client = await connect(false);
     const tools = (await client.listTools()).tools;
-    assert.equal(tools.length, 18);
+    assert.equal(tools.length, 19);
     assert.ok(!tools.some(tool => tool.name === "map_eval"));
   });
 });

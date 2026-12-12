@@ -9,7 +9,7 @@ process.env.FMG_PORT = "0";
 process.env.FMG_MAPS_DIR = join(work, "maps");
 process.env.FMG_PROFILE_DIR = join(work, "profile");
 if (process.env.FMG_TEST_CHROMIUM) process.env.FMG_EXECUTABLE_PATH = process.env.FMG_TEST_CHROMIUM;
-const { doctor, staleClientEntries } = await import("../scripts/doctor.mjs");
+const { doctor, staleBridgeSources, staleClientEntries } = await import("../scripts/doctor.mjs");
 
 describe("doctor", { timeout: 120000 }, () => {
   after(() => rmSync(work, { recursive: true, force: true }));
@@ -45,5 +45,22 @@ describe("doctor", { timeout: 120000 }, () => {
       else process.env.FMG_CONFIG = real;
     }
     assert.match(lines.join("\n"), /Azgaar is not built[\s\S]*npm run build:azgaar/);
+  });
+  it("flags bridge sources newer than the built Azgaar index", async () => {
+    const { mkdirSync, utimesSync, writeFileSync } = await import("node:fs");
+    const srcDir = join(work, "agent-src");
+    mkdirSync(srcDir, { recursive: true });
+    const srcFile = join(srcDir, "index.ts");
+    const distFile = join(work, "dist-index.html");
+    writeFileSync(srcFile, "export {};");
+    writeFileSync(distFile, "<html></html>");
+    const older = new Date(Date.now() - 60_000);
+    const newer = new Date(Date.now());
+    utimesSync(distFile, older, older);
+    utimesSync(srcFile, newer, newer);
+    assert.equal(staleBridgeSources(srcDir, distFile).length, 1);
+    utimesSync(srcFile, older, older);
+    utimesSync(distFile, newer, newer);
+    assert.equal(staleBridgeSources(srcDir, distFile).length, 0);
   });
 });

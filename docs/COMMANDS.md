@@ -36,6 +36,7 @@ These are the arguments of `map_apply` (edit commands) and `map_select` (selecti
 | [`removeState`](#removestate) | Dissolve a state: its land becomes unclaimed, its provinces are deleted, its cities stay as independent cities... |
 | [`setCapital`](#setcapital) | Make an existing city the capital of its state (the old capital becomes an ordinary city). The city must belon... |
 | [`mergeStates`](#mergestates) | Merge one or several states into another: their land, cities, provinces and regiments go to `into`; the merged... |
+| [`setStateForm`](#setstateform) | Change a state's government form (e.g. Kingdom, Republic, Triarchy, Empire, Free City) and rebuild its full na... |
 | [`createProvince`](#createprovince) | Found a new province at a map point (land, inside a state: neutral land cannot hold one). It starts with that ... |
 | [`createCulture`](#createculture) | Add a new culture with its centre at a map point (land, not already a culture centre). It starts with no cells... |
 | [`createReligion`](#createreligion) | Add a new religion with its centre at a map point (land, not already a religion centre). Its type (Folk, Organ... |
@@ -49,6 +50,7 @@ These are the arguments of `map_apply` (edit commands) and `map_select` (selecti
 | [`removeBurg`](#removeburg) | Delete a city. Capitals and market centres cannot be deleted. |
 | [`editBurg`](#editburg) | Change a city's population (number of people) and/or its features: citadel, walls, plaza (market square), temp... |
 | [`updateBurg`](#updateburg) | Change a city's architecture and demography: population (number of people, as map_list kind=burgs shows it) an... |
+| [`regenerateBurgNames`](#regenerateburgnames) | Regenerate city (burg) names in bulk using Azgaar's cultural name generator (mirroring Burgs Overview). Filter... |
 | [`addMarker`](#addmarker) | Place a marker (point of interest) at a map point. `type` may be one of the interface's marker types (call map... |
 | [`removeMarker`](#removemarker) | Delete a marker. |
 | [`addRoute`](#addroute) | Draw a route through map points: roads and trails over land, searoutes over water. The line follows the points... |
@@ -370,6 +372,17 @@ Merge one or several states into another: their land, cities, provinces and regi
 | `as_provinces` | boolean | no | Keep each merged state as a province of `into` (replaces its own provinces) |
 | `asProvinces` | boolean | no | Legacy alias for as_provinces; do not supply both names |
 
+### setStateForm
+
+Change a state's government form (e.g. Kingdom, Republic, Triarchy, Empire, Free City) and rebuild its full name and map label. Pass an empty string for form_name to clear it. `form` (Monarchy, Republic, Union, Theocracy, Anarchy) is inferred automatically for known form names, or can be given explicitly for custom titles like Triarchy. Optional `full_name` overrides the auto-rebuilt full name.
+
+| Parameter | Type | Required | Meaning |
+|---|---|---|---|
+| `state` | integer (min 1) | yes | State id |
+| `form_name` | string | yes | Title shown in the state's full name (e.g. 'Triarchy', 'Kingdom', or '' to clear) |
+| `form` | one of: `Monarchy`, `Republic`, `Union`, `Theocracy`, `Anarchy` | no | Government category (Monarchy, Republic, Union, Theocracy, Anarchy); inferred from form_name when omitted |
+| `full_name` | string | no | Optional explicit full name shown on the map (rebuilt from name + form_name if omitted) |
+
 ### createProvince
 
 Found a new province at a map point (land, inside a state: neutral land cannot hold one). It starts with that cell plus the neighbouring cells of the same state that are free or belong to another province (province centres are never taken); grow or reshape it afterwards with map_select + assignProvince. If a city stands on the point it becomes the province's capital.
@@ -522,6 +535,20 @@ Change a city's architecture and demography: population (number of people, as ma
 | `temple` | boolean | no | Has a temple |
 | `shanty` | boolean | no | Has a shanty town |
 | `port` | boolean | no | Is a port (needs a navigable water body) |
+
+### regenerateBurgNames
+
+Regenerate city (burg) names in bulk using Azgaar's cultural name generator (mirroring Burgs Overview). Filter by `state` and/or `from_culture` (or pass `all: true` for the whole map). Optionally pass `culture` to generate names from a specific culture's name base (e.g. switch a state's cities to another culture's language); locked burgs are skipped by default.
+
+| Parameter | Type | Required | Meaning |
+|---|---|---|---|
+| `state` | integer (min 0) | no | State id whose cities to rename (0 = independent cities) |
+| `from_culture` | integer (min 0) | no | Only rename cities currently belonging to this culture id |
+| `culture` | integer (min 0) | no | Culture id whose name base generates the new names (defaults to each city's own culture) |
+| `all` | boolean | no | Set true to rename cities across the whole map when neither state nor from_culture is given |
+| `include_capitals` | boolean | no | Include state capitals (default true) |
+| `include_locked` | boolean | no | Also rename locked cities (default false, matching Azgaar's interface) |
+| `update_culture` | boolean | no | When `culture` is given, also assign that culture to each renamed city (default false) |
 
 ### addMarker
 

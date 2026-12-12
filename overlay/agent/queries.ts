@@ -1,6 +1,7 @@
 import { MapEntities } from "@/model/map-entities";
 import { Military } from "@/model/political/military-generator";
 import { States } from "@/model/political/states-generator";
+import { Names } from "@/model/society/names-generator";
 import { Markers } from "@/model/story/markers-generator";
 import { Notes } from "@/model/story/notes";
 import { getLabelsIndex } from "@/renderers/labels/label-data";
@@ -88,6 +89,10 @@ export function summary(): Record<string, unknown> {
   const states = alive(pack.states).map(s => ({
     id: s.i,
     name: s.fullName ?? s.name,
+    shortName: s.name,
+    form: s.form ?? null,
+    formName: s.formName ?? null,
+    culture: s.culture,
     color: s.color,
     type: s.type,
     cells: s.cells,
@@ -187,7 +192,17 @@ export function list(
         );
       break;
     case "states":
-      rows = alive(pack.states).map(s => ({ id: s.i, name: s.fullName ?? s.name, color: s.color }));
+      rows = alive(pack.states).map(s => ({
+        id: s.i,
+        name: s.fullName ?? s.name,
+        shortName: s.name,
+        form: s.form ?? null,
+        formName: s.formName ?? null,
+        culture: s.culture,
+        color: s.color,
+        cells: s.cells ?? 0,
+        burgs: s.burgs ?? 0
+      }));
       break;
     case "provinces":
       rows = alive(pack.provinces)
@@ -195,7 +210,15 @@ export function list(
         .map(p => ({ id: p.i, name: p.fullName ?? p.name, state: p.state, center: p.center }));
       break;
     case "cultures":
-      rows = alive(pack.cultures).map(c => ({ id: c.i, name: c.name, color: c.color }));
+      rows = alive(pack.cultures).map(c => ({
+        id: c.i,
+        name: c.name,
+        color: c.color,
+        type: c.type ?? null,
+        base: c.base,
+        nameBase: Names.nameBases[c.base]?.name ?? null,
+        cells: c.cells ?? 0
+      }));
       break;
     case "religions":
       rows = alive(pack.religions).map(r => ({ id: r.i, name: r.name, color: r.color }));
@@ -209,6 +232,8 @@ export function list(
           id: b.i,
           name: b.name,
           state: b.state,
+          province: pack.cells.province[b.cell] || 0,
+          culture: b.culture,
           cell: b.cell,
           x: round(b.x),
           y: round(b.y),
@@ -222,7 +247,8 @@ export function list(
           shanty: Boolean(b.shanty),
           port: Boolean(b.port),
           type: b.type ?? null,
-          group: b.group ?? null
+          group: b.group ?? null,
+          lock: Boolean(b.lock)
         }));
       break;
     }

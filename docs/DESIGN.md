@@ -39,7 +39,7 @@ Why a bridge compiled into the vendored source rather than injected scripts: it 
 Why MCP: one server works with every MCP-capable client; images returned as MCP image content give the model vision.
 Note: claude.ai in the browser cannot reach a local MCP server; use Claude Desktop or Claude Code.
 
-## Tool surface (18 tools by default, plus optional map_eval)
+## Tool surface (19 tools by default, plus optional map_eval)
 - `map_view`: screenshot + legend (state id / name / colour) + camera, or text-only ASCII map via `text_map: true` / `FMG_TEXT_ONLY=1`; optional temporary annotations (graticule in map units, state id badges, cell ids when few are visible), zoom region `{x0, y0, x1, y1}`, and zoomed-in `coverageNote` guard.
 - `map_summary`, `map_locate` (pixel, map point or cell), `map_list`: structured facts from data; `map_list` supports name substring and spatial querying (`rect`, `near` + `within`, `direction`).
 - `map_select`: shapes circle, rect, polygon, cells, state, province, border, ring, rim, flood; options land_only, only_state, combine_op/combine_with. The selection is previewed in red in the visible window at once.
@@ -53,7 +53,8 @@ Note: claude.ai in the browser cannot reach a local MCP server; use Claude Deskt
 - `map_3d`: 3D relief perspective, orbital globe, or planetary diptych plate (`hemispheres: "diptych"`).
 - `map_menu`: discover/run Azgaar actions; undo only on map changes, rollback on partial failure, prevent destructive new-map actions.
 - `map_ui`: discover/read/click/set/close interface controls and upload files via native pickers. `map_options`: inspect, validate and apply generation settings.
-- `map_status`: offline and error diagnostics; `map_eval` is available only when opted in via `allowEval` / `FMG_ALLOW_EVAL=1`, and runs async expressions in the page, not dynamic server code.
+- `map_window`: switch between the visible live browser window (default) and headless mode at runtime while preserving the live map, layers and camera, or toggle the live activity pill (hidden from captures/exports).
+- `map_status`: offline, window mode and error diagnostics; `map_eval` is available only when opted in via `allowEval` / `FMG_ALLOW_EVAL=1`, and runs async expressions in the page, not dynamic server code.
 
 ## Rules the bridge must follow
 - Mirror the UI editor for each entity; never skip recompute hooks.
@@ -69,13 +70,14 @@ Note: claude.ai in the browser cannot reach a local MCP server; use Claude Deskt
 - Block service workers in the Playwright context (production non-Electron build registers one).
 - Node: upstream asks >= 24; builds on 22, 24, and 25 verified.
 
-## Fixed defects (v0.1.0 to v0.8.0)
+## Fixed defects (v0.1.0 to v0.21.0)
 - D-001 to D-007: default viewport 1920x1080, stale client warnings, stale lock cleanup, absolute map loading.
 - D-008 to D-015: comprehensive map legends for political, biome, cultural, and trade layers.
 - D-016 to D-017: river renaming, SVG annotations group (`#annotations`).
 - D-018 to D-021: high-res export (resolution 5), 3D relief/globe engine, globe centering and local starfield, `clean` export mode.
 - D-022 to D-026: planetary diptych plate (`hemispheres: "diptych"`), relief rebuild glitch fix, unpiloted modules audit (S-026).
 - D-027 to D-031: rescue snapshot on undo (`rescue-before-undo.map`), preventive modal teardown (`closeDialogs`), coverage note on manual zoom, resilient export cleanup, river vector label redraw, doctor ephemeral port fallback.
+- D-032 to D-035: stale-build bridge method checks (`browser.ts`, `doctor.mjs`), `setStateForm` & `regenerateBurgNames` commands, event-driven `importMap` with file-size-scaled timeout (immune to the 100-entry `mapHistory` cap), `map_export` over-budget preview via `fitInlineImage`, atomic `editBurg` validation, and live visible window + activity pill (`map_window`).
 
 ## Open suggestions (backlog)
 - S-025: Atlas multi-map nesting / inset compositing (`map_composite` / `map_inset`).
