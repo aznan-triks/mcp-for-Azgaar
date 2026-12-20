@@ -2,7 +2,7 @@
 
 # mcp-for-Azgaar
 
-mcp-for-Azgaar connecte votre assistant IA (Claude, Cline, Codex, Hermes, ou tout programme compatible MCP, avec tout modèle capable d'utiliser des outils) au générateur de cartes [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator). C'est un serveur MCP : voyez MCP comme une prise qui permet à Claude d'utiliser d'autres logiciels. La carte s'affiche en direct dans une vraie fenêtre de navigateur (Google Chrome ou Microsoft Edge) sur votre ordinateur. Vous voyez Claude analyser la géographie, examiner les royaumes et tracer les frontières en temps réel, tout en pouvant continuer à modifier la carte à la main quand vous le souhaitez. Tout fonctionne à 100 % en local et hors ligne une fois installé : aucun compte, aucune clé d'API, et aucune donnée n'est envoyée sur Internet.
+mcp-for-Azgaar connecte votre assistant IA (Claude, Cline, Codex, Hermes, ou tout programme compatible MCP, avec tout modèle capable d'utiliser des outils) au générateur de cartes [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator). C'est un serveur MCP : voyez MCP comme une prise qui permet à Claude d'utiliser d'autres logiciels. La carte s'affiche en direct dans une vraie fenêtre de navigateur (Google Chrome ou Microsoft Edge) sur votre ordinateur. Vous voyez Claude analyser la géographie, examiner les royaumes et tracer les frontières en temps réel, tout en pouvant continuer à modifier la carte à la main quand vous le souhaitez. Le serveur de carte et le navigateur fonctionnent en local et hors ligne une fois installés (aucun compte, aucune clé d'API, et le navigateur bloque toute requête hors de son propre serveur local). Les résultats d'outils et captures sont renvoyés à votre client MCP — voir [docs/fr/SECURITY.md](docs/fr/SECURITY.md) si votre client utilise un fournisseur de modèle distant.
 
 Exemples de demandes possibles à Claude :
 - « Montre-moi la carte »
@@ -17,7 +17,7 @@ Exemples de demandes possibles à Claude :
 - Google Chrome ou Microsoft Edge.
 - Un programme d'IA compatible MCP : Claude Desktop (application gratuite sur [claude.ai/download](https://claude.ai/download)) est le plus simple, mais Claude Code, Cline, Codex, Hermes Agent, Cursor, LM Studio et d'autres fonctionnent aussi (voir « Autres programmes d'IA » plus bas).
 - Node.js 22.18 ou plus récent (un programme gratuit ; `install.bat` l'installe pour vous s'il manque).
-- Une connexion Internet pour l'installation uniquement.
+- Une connexion Internet pour l'installation (et les mises à jour) uniquement. Votre client d'IA peut toujours contacter son propre fournisseur de modèle s'il est distant.
 
 ## Installation
 

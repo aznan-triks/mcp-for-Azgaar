@@ -113,6 +113,9 @@ const upstream3d = {
   "model/options/options-schema.ts": "bc4f0911df3a3cf6410399321038235466280540a6c270f44f44995fbb6f6af1",
   "controllers/view-3d.ts": "295769d8e7c23e11a77a0c39743d8568db20ebc49bceff9154eb58498cb74e3c"
 };
+const upstreamSecurity = {
+  "services/io/load.ts": "9b21cbdbfe3d8fde2f7f362016431be6fe164efa266ca54f382f0d28714d1a60"
+};
 
 /** Idempotently overlay local changes; a missing REQUIRED patch rejects the candidate. */
 export function applyPatches(dir, source = vendorDir) {
@@ -132,6 +135,16 @@ export function applyPatches(dir, source = vendorDir) {
     if (original === patched) note(`3D patch: ${rel}`, "already");
     else if (digest(original) === expected) { writeFileSync(target, patched); note(`3D patch: ${rel}`, "applied"); }
     else note(`3D patch: ${rel} (upstream changed; port the local patch before upgrading)`, "missing");
+  }
+  for (const [rel, expected] of Object.entries(upstreamSecurity)) {
+    const target = join(src, rel);
+    const local = join(source, "src", rel);
+    if (!existsSync(target) || !existsSync(local)) { note(`Security patch: ${rel}`, "missing"); continue; }
+    const original = read(target);
+    const patched = read(local);
+    if (original === patched) note(`Security patch: ${rel}`, "already");
+    else if (digest(original) === expected) { writeFileSync(target, patched); note(`Security patch: ${rel}`, "applied"); }
+    else note(`Security patch: ${rel} (upstream changed; port the local patch before upgrading)`, "missing");
   }
 
   const bridge = join(src, "agent");

@@ -2,7 +2,7 @@
 
 # mcp-for-Azgaar
 
-mcp-for-Azgaar connects your AI assistant (Claude, Cline, Codex, Hermes, or any MCP-compatible program, with any model that can use tools) to [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator). It is an MCP server—think of MCP as a plug that lets Claude use other programs. The map opens live in a real web browser (Google Chrome or Microsoft Edge) on your computer. You can watch Claude analyze geography, inspect realms, and redraw borders in real time, while retaining full freedom to click and edit by hand. Everything runs 100% locally and offline once installed: no account, no API key, and nothing is ever sent over the internet.
+mcp-for-Azgaar connects your AI assistant (Claude, Cline, Codex, Hermes, or any MCP-compatible program, with any model that can use tools) to [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator). It is an MCP server—think of MCP as a plug that lets Claude use other programs. The map opens live in a real web browser (Google Chrome or Microsoft Edge) on your computer. You can watch Claude analyze geography, inspect realms, and redraw borders in real time, while retaining full freedom to click and edit by hand. The map server and browser run locally and offline once installed (no account, no API key, and the browser blocks requests outside its own local server). Tool outputs and screenshots are returned to your MCP client — see [docs/SECURITY.md](docs/SECURITY.md) if your client uses a remote model provider.
 
 What you can ask Claude:
 - "Show me the map"
@@ -17,7 +17,7 @@ What you can ask Claude:
 - Google Chrome or Microsoft Edge.
 - An AI program that supports MCP: Claude Desktop (free app from [claude.ai/download](https://claude.ai/download)) is the easiest, but Claude Code, Cline, Codex, Hermes Agent, Cursor, LM Studio and others work too (see "Other AI programs" below).
 - Node.js 22.18 or newer (a free program; `install.bat` installs it for you if it is missing).
-- An internet connection for installation only.
+- An internet connection for installation (and updates) only. Your AI client may still contact its own model provider if it is remote.
 
 ## Installation
 

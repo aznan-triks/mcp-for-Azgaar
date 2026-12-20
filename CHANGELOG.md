@@ -2,6 +2,17 @@
 
 Each entry has two parts: **Plain words** (what it means for you) and **Technical** (what changed and how it is verified).
 
+## 1.7.1 - 2026-12-20
+
+- Import safety hardening, strict local origin confinement, MCP privacy boundary docs, and dependency updates.
+  **Plain words:** Opening a map file from outside now enforces a strict size limit, including during decompression, and cleans unsafe markup from imported notes before anything is displayed. The map browser can no longer contact other local services running on your computer; it is locked to its own local map server. Security and overview documentation now clearly distinguish the offline browser from data returned to your AI client, which may send it to a remote model provider. After updating, run `npm run setup -- --force` (or double-click `install.bat`) once.
+  **Technical:**
+  - Map import boundary (`overlay/azgaar/src/services/io/load.ts`, `overlay/agent/config.ts`, `server/autosave.ts`, `server/index.ts`, `server/tools-extra.ts`): added `importMaxBytes` (default 200 MB, propagated from `limits.mapFileBytesMax`), enforced raw upload, streaming `DecompressionStream("gzip")` cancellation, and decoded payload caps, and sanitized all imported entity notes via `sanitizeNoteHtml` + `isSafeHtml` before DOM rendering. Guarded by exact upstream SHA-256 digest in `scripts/azgaar.mjs`; autosave restore uses `readMapFile` and `map_ui upload` checks `limits.mapFileBytesMax`.
+  - Single-origin browser egress (`server/browser.ts`, `server/static.ts`): replaced hostname-only `LOCAL_HOSTS` allowlist with strict `isAllowedBrowserUrl(rawUrl, new URL(this.baseUrl).origin)` (plus `data:`/`blob:`) and bracketed IPv6 host URLs.
+  - Documentation (`docs/SECURITY.md`, `docs/fr/SECURITY.md`, `README.md`, `README.fr.md`, `docs/CONFIGURATION.md`, `docs/fr/CONFIGURATION.md`): clarified MCP client/model data boundary and documented `importMaxBytes` and import/egress controls.
+  - Tests & verification: added `test/parcours.mjs` (real client -> server -> saved map user journey first in `npm run check`), `test/security.test.ts` (loopback port isolation, MCP + UI hostile note/SVG sanitization, raw oversize + streaming gzip-bomb rejection, benign gzip reload), and loader drift guard in `test/azgaar.pipeline.test.mjs`.
+  - Dependencies updated: `playwright-core` `^1.66.0`, `@types/node` `^26.6.12`, and `hashgraph-online/ai-plugin-scanner-action` `v1.2.827`.
+
 ## 1.7.0 - 2026-12-12
 
 - Live visible browser window with activity banner, `map_window`, new state/city QoL commands, and reliability fixes.

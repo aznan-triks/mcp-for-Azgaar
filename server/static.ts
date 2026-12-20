@@ -59,8 +59,9 @@ export async function startStaticServer(root: string, host: string, port: number
     server.listen(port, host, ok);
   });
   const actual = (server.address() as { port: number }).port;
+  const urlHost = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
   return {
-    url: `http://${host}:${actual}`, // const-ok: scheme only, host and port come from config
+    url: `http://${urlHost}:${actual}`, // const-ok: scheme only, host and port come from config
     port: actual,
     close: () => new Promise<void>(done => server.close(() => done()))
   };

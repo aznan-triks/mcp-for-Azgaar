@@ -17,6 +17,7 @@ export interface AgentConfig {
   settleMs: number; // wait after a map load before reading the state
   importTimeoutMs: number;
   importTimeoutPerMbMs: number; // extra timeout budget per MB of .map file
+  importMaxBytes: number; // raw and decompressed byte limit for imported .map files (SEC-01)
   listLimit: number; // default size of list answers
   regionMargin: number; // empty border kept around a region shown with showRegion, as a fraction of the region size
   defaultRiverFlux: number; // flux given to the cells of a hand-drawn river that carry less (sets its width)
@@ -97,6 +98,7 @@ export const DEFAULT_CONFIG: AgentConfig = {
   settleMs: 600,
   importTimeoutMs: 60000,
   importTimeoutPerMbMs: 15000,
+  importMaxBytes: 200000000,
   listLimit: 50,
   regionMargin: 0.08,
   defaultRiverFlux: 30,

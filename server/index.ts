@@ -27,7 +27,7 @@ const { version } = JSON.parse(readFileSync(join(cfg.root, "package.json"), "utf
 
 const server = new McpServer({ name: "map-of-trois", version }, { instructions: SERVER_INSTRUCTIONS });
 const exclusive = new Exclusive();
-const autosave = new Autosave(join(cfg.mapsDir, "autosave.map"), session);
+const autosave = new Autosave(join(cfg.mapsDir, "autosave.map"), session, cfg.limits.mapFileBytesMax);
 restoreOnLaunch(session, autosave, cfg.startup === "autosave", log);
 registerTools(server, cfg, session, history, exclusive, autosave);
 registerResourcesAndPrompts(server, session, exclusive);

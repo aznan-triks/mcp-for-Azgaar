@@ -119,6 +119,8 @@ if (!existsSync(join(azgaar, "dist-electron", "renderer", "index.html"))) {
 }
 const env = chromium ? { FMG_TEST_CHROMIUM: chromium, FMG_TEST_ARGS: process.env.FMG_TEST_ARGS ?? "" } : { FMG_TEST_CHANNEL: process.env.FMG_TEST_CHANNEL ?? "chrome" };
 if (!chromium) console.warn("\n(!) FMG_TEST_CHROMIUM not set: tests use the 'chrome' channel from config (Chrome must be installed).");
+// First and fast (< 10 s): the user journey through the real entry point, so a broken product fails before the long suites.
+run("User journey: AI client -> server -> map -> saved file (test/parcours.mjs)", process.execPath, ["test/parcours.mjs"], root, env);
 run("Tests: bridge in a real browser (seeded map)", process.execPath, ["test/bridge.smoke.mjs"], root, env);
 run("Tests: portable config", process.execPath, ["--test", "test/config.test.ts"], root, env);
 run("Tests: map files, export names, undo history and autosave", process.execPath, ["--test", "test/files.test.ts", "test/history.test.ts"], root, env);
@@ -128,6 +130,7 @@ run("Tests: Node version gate", process.execPath, ["--test", "test/node-version.
 run("Tests: register script", process.execPath, ["--test", "test/register.test.mjs"], root, env);
 run("Tests: browser selection and fallback", process.execPath, ["--test", "test/browser.channel.test.ts"], root, env);
 run("Tests: screenshot size guard", process.execPath, ["--test", "test/screenshot.test.ts"], root, env);
+run("Tests: security boundaries (SEC-01 import hygiene/limits, SEC-02 strict origin)", process.execPath, ["--test", "test/security.test.ts"], root, env);
 run("Tests: window closed and reopened", process.execPath, ["--test", "test/session.reopen.test.ts"], root, env);
 run("Tests: doctor", process.execPath, ["--test", "test/doctor.test.mjs"], root, env);
 run("Tests: MCP end to end (real client, server, browser)", process.execPath, ["--test", "test/mcp.e2e.test.ts"], root, env);

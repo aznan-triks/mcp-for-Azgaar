@@ -130,6 +130,7 @@ The bridge (the code compiled into Azgaar, `vendor/azgaar/src/agent/config.ts`) 
 | `settleMs` | 600 |
 | `importTimeoutMs` | 60000 |
 | `importTimeoutPerMbMs` | 15000 |
+| `importMaxBytes` | 200000000 |
 | `listLimit` | 50 |
 | `regionMargin` | 0.08 |
 | `defaultRiverFlux` | 30 |

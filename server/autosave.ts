@@ -1,16 +1,21 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { MapSession } from "./browser.ts";
+import { readMapFile } from "./files.ts";
+
+const DEFAULT_MAX_MAP_BYTES = 200_000_000; // const-ok: fallback byte cap matching limits.mapFileBytesMax
 
 /** Keeps `maps/autosave.map` equal to what is on screen, and puts it back when the browser (re)starts. */
 export class Autosave {
   readonly file: string;
   private readonly session: MapSession;
+  private readonly maxBytes: number;
   private lastWritten: string | null = null;
 
-  constructor(file: string, session: MapSession) {
+  constructor(file: string, session: MapSession, maxBytes = DEFAULT_MAX_MAP_BYTES) {
     this.file = file;
     this.session = session;
+    this.maxBytes = maxBytes;
   }
 
   /** Writes the current map. Returns false when nothing changed since the last write. */
@@ -33,7 +38,7 @@ export class Autosave {
   /** Loads the autosave into the browser if there is one. Returns true when it did. */
   async restore(): Promise<boolean> {
     if (!existsSync(this.file)) return false;
-    const text = readFileSync(this.file, "utf8");
+    const text = readMapFile(this.file, this.maxBytes);
     await this.session.call("importMap", text);
     this.lastWritten = text;
     return true;

@@ -380,6 +380,9 @@ export function registerExtraTools(kit: Kit): void {
       else if (action === "upload") {
         if (!path || !existsSync(path) || !statSync(path).isFile())
           throw new Error(`map_ui upload: "path" must be an existing file (not a directory; got ${path ?? "nothing"})`);
+        const fileSize = statSync(path).size;
+        if (fileSize > cfg.limits.mapFileBytesMax)
+          throw new Error(`map_ui upload: ${path} exceeds the ${Math.round(cfg.limits.mapFileBytesMax / 1e6)} MB limit (limits.mapFileBytesMax)`); // const-ok: unit conversion
         const escapedId = args.id ? args.id.replace(/\\/g, "\\\\").replace(/"/g, '\\"') : undefined;
         const target = args.selector ?? (escapedId ? `[id="${escapedId}"]` : undefined);
         result = await undoable(`ui upload ${args.id ?? args.selector ?? args.text ?? args.ref}`, async () => {

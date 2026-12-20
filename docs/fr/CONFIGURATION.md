@@ -130,6 +130,7 @@ Le pont (le code compilé dans Azgaar, `vendor/azgaar/src/agent/config.ts`) a se
 | `settleMs` | 600 |
 | `importTimeoutMs` | 60000 |
 | `importTimeoutPerMbMs` | 15000 |
+| `importMaxBytes` | 200000000 |
 | `listLimit` | 50 |
 | `regionMargin` | 0.08 |
 | `defaultRiverFlux` | 30 |

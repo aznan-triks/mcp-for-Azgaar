@@ -12,10 +12,20 @@ export interface OpenOptions {
 
 type AgentWindow = { FMG_AGENT: Record<string, (...args: unknown[]) => unknown> };
 
-const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]); // const-ok: loopback host names are protocol constants
-
 const BLOCKED_REQUESTS_KEPT = 200; // const-ok: how many refused outside addresses map_status remembers
 const PAGE_ERRORS_KEPT = 100; // const-ok: how many page errors the session keeps in memory
+
+/** True only for the app's own local HTTP origin plus in-memory data:/blob: URLs (blocks external hosts and other loopback ports). */
+export function isAllowedBrowserUrl(rawUrl: string, allowedOrigin: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (url.protocol === "data:" || url.protocol === "blob:") return true;
+  return url.origin === allowedOrigin;
+}
 
 const PROFILE_LOCK_FILES = ["SingletonLock", "SingletonCookie", "SingletonSocket"]; // const-ok: file names fixed by Chromium
 
@@ -203,11 +213,19 @@ export class MapSession {
     await this.context?.close().catch(() => undefined);
     this.context = await this.launchContext();
     await this.seedBrowserStorage();
-    // 100 % local: anything that is not the local server is refused and recorded.
+    // 100 % local: only the exact Azgaar origin plus data:/blob: URLs are allowed; outside hosts and other loopback ports are refused.
+    const allowedOrigin = new URL(this.baseUrl).origin;
     await this.context.route("**/*", route => {
-      const url = new URL(route.request().url());
-      if (url.protocol === "data:" || url.protocol === "blob:" || LOCAL_HOSTS.has(url.hostname)) return route.continue();
-      this.blockedRequests.add(`${url.origin}${url.pathname}`);
+      const raw = route.request().url();
+      if (isAllowedBrowserUrl(raw, allowedOrigin)) return route.continue();
+      let label = raw;
+      try {
+        const url = new URL(raw);
+        label = `${url.origin}${url.pathname}`;
+      } catch {
+        /* keep raw string */
+      }
+      this.blockedRequests.add(label);
       // Keep the newest addresses only: a page that keeps calling out must not grow this list for weeks.
       if (this.blockedRequests.size > BLOCKED_REQUESTS_KEPT) this.blockedRequests.delete(this.blockedRequests.values().next().value as string);
       return route.abort();
@@ -243,7 +261,10 @@ export class MapSession {
   private async load(page: Page, opts: OpenOptions): Promise<void> {
     await page.goto(this.urlFor(opts));
     await page.waitForFunction(() => (window as unknown as AgentWindow).FMG_AGENT?.isReady(), null, { timeout: this.cfg.browser.readyTimeoutMs });
-    await page.evaluate(cfg => (window as unknown as AgentWindow).FMG_AGENT.configure(cfg), this.cfg.bridge);
+    await page.evaluate(cfg => (window as unknown as AgentWindow).FMG_AGENT.configure(cfg), {
+      importMaxBytes: this.cfg.limits.mapFileBytesMax,
+      ...this.cfg.bridge
+    });
   }
 
   /** Saves a file produced by Azgaar's download menu to the configured exports folder. */
